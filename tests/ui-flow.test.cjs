@@ -358,7 +358,7 @@ test('the header menu holds Rules, HTML, History and About, opens the dialog and
   ui.fire(ui.get('btnMenu'), 'click');
   assert.equal(menu.hidden, false);
   assert.equal(ui.get('btnMenu').getAttribute('aria-expanded'), 'true');
-  assert.deepEqual([...menu.querySelectorAll('[role=menuitem]')].map(b => b.id), ['btnRules', 'btnExport', 'btnHistory', 'btnAbout']);
+  assert.deepEqual([...menu.querySelectorAll('[role=menuitem]')].map(b => b.id), ['btnRules', 'btnExport', 'btnHistory', 'btnWelcome', 'btnAbout']);
   ui.fire(ui.get('btnRules'), 'click');
   assert.equal(menu.hidden, true);
   assert.ok(ui.get('rulesOverlay').classList.contains('open'));
@@ -401,4 +401,13 @@ test('the Options panel collapses, tells the plugin, and restores from the saved
   assert.equal(again.get('toolbarBody').hidden, true);
   again.receive({ type: 'prefs', prefs: { optionsOpen: true } });
   assert.equal(again.get('toolbarBody').hidden, false);
+});
+
+test('Menu → Welcome tips shows the welcome strip again', () => {
+  const ui = fixture();
+  ui.receive({ type: 'prefs', prefs: { onboarded: true } });
+  ui.fire(ui.get('btnMenu'), 'click');
+  ui.fire(ui.get('btnWelcome'), 'click');
+  assert.equal(ui.get('onboarding').hidden, false);
+  assert.equal(ui.get('menuPopover').hidden, true);
 });
