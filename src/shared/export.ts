@@ -26,7 +26,8 @@ function openTag(tag: string, text: string, attrs: Attrs = {}): string {
     if (value !== undefined) head += quote(name, value);
   };
   if (tag === "a") put("href", "#");
-  if (tag === "img") { head += ' src=""'; put("alt", text); }
+  // No alt at all is not the same as alt="" (decorative), so it is only written when there is text for it.
+  if (tag === "img") { head += ' src=""'; if (attrs.alt || text) put("alt", text); }
   if (tag === "input") put("type", "text");
   for (const name of ATTRIBUTE_NAMES) if (!handled.has(name) && attrs[name]) head += quote(name, attrs[name]!);
   return `<${tag}${head}>`;

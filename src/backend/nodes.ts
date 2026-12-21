@@ -60,7 +60,9 @@ function isBold(node: TextNode): boolean {
 function hasLink(node: TextNode): boolean {
   if (!node.characters.length) return false;
   try {
-    return !!node.getRangeHyperlink(0, node.characters.length);
+    // figma.mixed (a symbol) means only part of the text is linked: that is not a link layer.
+    const link = node.getRangeHyperlink(0, node.characters.length);
+    return typeof link === "object" && link !== null;
   } catch {
     return false;
   }

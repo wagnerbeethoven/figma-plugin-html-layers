@@ -22,6 +22,11 @@ export function initMenu() {
   popover.addEventListener("click", (event) => {
     if ((event.target as HTMLElement).closest("[role=menuitem]")) { setOpen(false); button.focus(); }
   }, true);
+  // Tabbing out of the menu closes it instead of leaving it open behind the focus.
+  button.parentElement?.addEventListener("focusout", (event) => {
+    const next = (event as FocusEvent).relatedTarget as Node | null;
+    if (next && !button.parentElement?.contains(next)) setOpen(false);
+  });
   document.addEventListener("click", (event) => {
     if (!popover.hidden && !(event.target as HTMLElement).closest(".menu-wrap")) setOpen(false);
   });

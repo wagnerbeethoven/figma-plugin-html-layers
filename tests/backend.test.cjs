@@ -273,3 +273,46 @@ test('the options panel state is remembered; a non-boolean is ignored', async ()
   await next.send({ type: 'init' });
   assert.equal(next.last('prefs').prefs.optionsOpen, false);
 });
+
+test('attributes: clearing keeps an annotation that has design properties', async () => {
+  const b = backend();
+  b.header.annotations = [{ label: 'role=banner', properties: [{ type: 'width' }] }];
+  await b.send({ type: 'set-attrs', id: '1', attrs: {} });
+  assert.equal(b.header.annotations.length, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(b.header.annotations[0])), { properties: [{ type: 'width' }] });
+});
+
+test('attributes: lines in a markdown annotation are rewritten in place, so clearing really clears', async () => {
+  const b = backend();
+  b.header.annotations = [{ labelMarkdown: '**Note**\n- role=banner' }];
+  await b.send({ type: 'set-attrs', id: '1', attrs: { role: 'navigation' } });
+  assert.equal(b.header.annotations.length, 1);
+  assert.equal(b.header.annotations[0].labelMarkdown, '**Note**\nrole=navigation');
+  await b.send({ type: 'set-attrs', id: '1', attrs: {} });
+  assert.equal(b.header.annotations[0].labelMarkdown, '**Note**');
+  assert.deepEqual(JSON.parse(JSON.stringify(b.last('layers').layers[0].attrs)), {});
+});
+
+test('attributes: when the annotation cannot be written, the plugin copy wins over the old annotation value', async () => {
+  const b = backend();
+  b.header.annotations = [{ label: 'role=old' }];
+  Object.defineProperty(b.header, 'annotations', { get() { return [{ label: 'role=old' }]; }, set() { throw new Error('read only'); } });
+  await b.send({ type: 'set-attrs', id: '1', attrs: { role: 'new' } });
+  assert.equal(b.last('attrs-saved').annotated, false);
+  assert.equal(b.last('layers').layers[0].attrs.role, 'new');
+});
+
+test('a text layer with only part of its text linked is not suggested as a link', async () => {
+  const b = backend();
+  const mixed = Symbol('mixed');
+  const text = (id, linkResult) => ({ id, type: 'TEXT', name: 'Heading copy', parent: b.header, removed: false, visible: true, locked: false,
+    characters: 'Some words here', fontSize: 14, fontName: { family: 'Inter', style: 'Regular' },
+    getRangeHyperlink: () => linkResult, getPluginData: () => '', setPluginData() {} });
+  const partial = text('10', mixed), full = text('11', { type: 'URL', value: 'https://x.com' });
+  b.header.children.push(partial, full);
+  b.nodes[10] = partial; b.nodes[11] = full;
+  await b.send({ type: 'init' });
+  const tags = Object.fromEntries(b.last('layers').layers.map(l => [l.id, l.defaultTag]));
+  assert.equal(tags['10'], 'span');
+  assert.equal(tags['11'], 'a');
+});

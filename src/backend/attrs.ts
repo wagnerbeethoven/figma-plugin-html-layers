@@ -29,9 +29,10 @@ function storedAttrs(node: SceneNode): Attrs {
   try { return normalizeAttrs(JSON.parse(raw)); } catch { return {}; }
 }
 
-/** What the user set on the layer: annotation lines, over the plugin's own fallback copy. */
+/** What the user set on the layer: annotation lines, under the plugin's own fallback copy. */
 export function explicitAttrs(node: SceneNode): Attrs {
-  return { ...storedAttrs(node), ...annotationAttrs(node) };
+  // The plugin copy exists only after an annotation could not be written, so it is the newer one.
+  return { ...annotationAttrs(node), ...storedAttrs(node) };
 }
 
 /** What the plugin can work out from the layer: link target, image alt, input type. */
@@ -68,11 +69,18 @@ export function writeAttrs(node: SceneNode, attrs: Attrs): boolean {
   try {
     if (!("annotations" in node)) throw new Error("no annotations");
     const list = [...(node.annotations ?? [])];
-    const index = list.findIndex((annotation) => annotation.label !== undefined && Object.keys(parseAttributeLines(annotation.label)).length > 0);
+    // The annotation that holds attribute lines, in whichever text field they were read from.
+    const index = list.findIndex((annotation) => Object.keys(parseAttributeLines(annotationText(annotation))).length > 0);
     if (index >= 0) {
-      const label = mergeAttributeLines(list[index].label ?? "", clean);
-      if (label) list[index] = { ...list[index], label };
-      else list.splice(index, 1);
+      const annotation = list[index];
+      const field = annotation.label !== undefined ? "label" : "labelMarkdown";
+      const text = mergeAttributeLines(annotationText(annotation), clean);
+      if (text) list[index] = { ...annotation, [field]: text };
+      else if (annotation.properties?.length) {
+        // Design properties pinned on this annotation are not ours to delete.
+        const { label: _label, labelMarkdown: _markdown, ...rest } = annotation;
+        list[index] = rest;
+      } else list.splice(index, 1);
     } else if (Object.keys(clean).length) {
       list.push({ label: formatAttributeLines(clean) });
     }

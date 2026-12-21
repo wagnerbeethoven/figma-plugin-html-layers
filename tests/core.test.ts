@@ -484,3 +484,15 @@ test("export: attributes of a layer become HTML attributes, with defaults for li
     '<nav aria-label="Main"></nav>',
   ].join("\n"));
 });
+
+test("export: an image with no alt text has no alt attribute, not an empty one", () => {
+  assert.equal(toHtml([{ depth: 0, tag: "img", text: "" }]), '<img src="">');
+  assert.equal(toHtml([{ depth: 0, tag: "img", text: "", attrs: { alt: "Logo" } }]), '<img src="" alt="Logo">');
+});
+
+test("suggest: a text layer named like an Object property is not matched to it", () => {
+  const text = (id: string, name: string) => ({ id, type: "TEXT", name, facts: { fontSize: 14, textLength: 5 } });
+  const names = ["constructor", "toString", "__proto__", "hasOwnProperty"];
+  const r = resolver({ id: "root", name: "Page", children: names.map((name, i) => text(String(i), name)) });
+  assert.deepEqual(names.map((_, i) => r.tags.suggest(r.node(String(i)))), ["span", "span", "span", "span"]);
+});

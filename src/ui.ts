@@ -222,6 +222,7 @@ function onOptionChange() {
     separator: optSeparator.value,
     pathMode: optPathMode.value === "leaf" ? "leaf" : "full",
     maxDepth: Number(optMaxDepth.value) || 0,
+    attributes: state.opts.attributes, // edited in its own dialog
   };
   for (const [key, controlId] of FLAG_CONTROLS) next[key] = byId<HTMLInputElement>(controlId).checked;
   state.opts = normalizeOptions(next) ?? state.opts;

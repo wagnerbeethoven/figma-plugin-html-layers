@@ -5,11 +5,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
-## [Unreleased]
+## [1.3.0] — 2026-12-21
 
 ### Added
 
-- **HTML skeleton export** (header button "HTML"): the layers in scope as nested HTML with your final tags and the text of text layers (`<a href="#">`, `<img src="" alt="…">`), ready to copy.
+- **HTML skeleton export** (Menu → HTML skeleton): the layers in scope as nested HTML with your final tags and the text of text layers (`<a href="#">`, `<img src="" alt="…">`), ready to copy.
 - The footer shows how many layers the rename would change ("15 to rename").
 - Tag suggestions also understand Portuguese and Spanish names (`Botão`, `Rodapé`, `Cabeçalho`, `Tarjeta`, `Formulário`, `Título`…), with or without accents.
 - "Send feedback or report a problem" link in About.
@@ -31,11 +31,22 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Menu.** Rules, HTML skeleton, History and About moved into one "Menu" in the header; it closes on a choice, an outside click or Esc, and works with the arrow keys.
 - **Collapsible Options panel**, remembered between sessions.
 
+### Fixed
+
+- Changing any other option (for example "Number siblings") reset the chosen attributes.
+- The HTML export wrote `alt=""` on every image without alt text, which marks it as decorative; it now writes `alt` only when there is a value.
+- Clearing a layer's attributes no longer deletes an annotation that carries design properties, and lines in a markdown annotation are rewritten in place instead of being left behind.
+- If an annotation cannot be written, the value saved in the plugin now wins over the old annotation value.
+- Text with only part of it linked is no longer suggested as `a`.
+- A text layer named `constructor`, `toString` or similar no longer picks up an inherited property as its tag.
+- Tabbing out of the open Menu closes it.
+
 ### Internal
 
+- `npm run demo` regenerates `assets/img/demo.gif` from the real UI and backend (needs Chrome and Python with Pillow).
 - `shared/attributes.ts` (catalog, parsing and merging of annotation lines, name formatting; pure and tested), `backend/attrs.ts` (reads and writes annotations), `backend/resolution.ts`.
 - `shared/learn.ts` (pure, tested); `reasonOf` in the tag resolver; `reason` on each listed layer.
-- `shared/export.ts` (pure, tested); UI flow tests for export, footer count and list scrolling (92 tests); the vocabulary test checks that every term is normalized and none points to two concepts.
+- `shared/export.ts` (pure, tested); UI flow tests for export, footer count and list scrolling (100 tests); the vocabulary test checks that every term is normalized and none points to two concepts.
 
 ---
 

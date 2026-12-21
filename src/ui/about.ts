@@ -4,8 +4,8 @@ import { bindDialog, byId } from "./dom";
 declare const PLUGIN_VERSION: string;
 declare const PLUGIN_BUILD_DATE: string;
 
-const HOW_TO_USE = 7;
-const WHATS_NEW = 4;
+const HOW_TO_USE = 8;
+const WHATS_NEW = 5;
 
 function fillList(id: string, prefix: string, count: number, locale: Locale) {
   const list = byId(id);

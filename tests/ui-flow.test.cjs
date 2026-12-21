@@ -411,3 +411,24 @@ test('Menu → Welcome tips shows the welcome strip again', () => {
   assert.equal(ui.get('onboarding').hidden, false);
   assert.equal(ui.get('menuPopover').hidden, true);
 });
+
+test('changing another option keeps the chosen attributes', () => {
+  const ui = open();
+  ui.get('btnAttributes').dispatchEvent(new ui.window.Event('click'));
+  for (const box of ui.document.querySelectorAll('#attrChoices input')) if (box.value === 'alt') box.checked = true;
+  ui.fire(ui.get('attrChoices'), 'change');
+  ui.get('optNumberSiblings').checked = true;
+  ui.fire(ui.get('optNumberSiblings'), 'change');
+  assert.deepEqual([...ui.last('set-options').opts.attributes], ['alt']);
+  assert.equal(ui.last('set-options').opts.numberSiblings, true);
+  assert.equal(ui.get('attrSummary').textContent, 'alt');
+});
+
+test('tabbing out of the open menu closes it', () => {
+  const ui = open();
+  ui.fire(ui.get('btnMenu'), 'click');
+  assert.equal(ui.get('menuPopover').hidden, false);
+  const ev = new ui.window.FocusEvent('focusout', { bubbles: true, relatedTarget: ui.get('searchInput') });
+  ui.get('btnRules').dispatchEvent(ev);
+  assert.equal(ui.get('menuPopover').hidden, true);
+});

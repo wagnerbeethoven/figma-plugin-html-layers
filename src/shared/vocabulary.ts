@@ -89,7 +89,8 @@ export function buildNameRules(): Array<[RegExp, string]> {
 
 /** Exact text-layer names → tag. */
 export function buildTextRoles(): Record<string, string> {
-  const roles: Record<string, string> = {};
+  // No prototype: a layer named "constructor" must not find an inherited function.
+  const roles: Record<string, string> = Object.create(null);
   for (const [id, tag] of TEXT_ROLES) for (const term of termsOf((vocabulary) => vocabulary.textRoles[id])) roles[term] = tag;
   return roles;
 }
