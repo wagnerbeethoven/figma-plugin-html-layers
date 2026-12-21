@@ -48,6 +48,7 @@ export function collectLayers(selection: readonly SceneNode[], options: RenameOp
     preview: pathOf(toTree(node)),
     restorable: isRestorable(node),
     hasChildren: "children" in node && node.children.length > 0 && !(options.skipInstances && node.type === "INSTANCE"),
+    text: node.type === "TEXT" ? node.characters.slice(0, 200) : "",
     issues: issues.get(node.id) ?? [],
   }));
   return { layers, truncated };

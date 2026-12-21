@@ -35,6 +35,8 @@ export function normalizeRules(value: unknown): NameRule[] {
 /** "NavBar_main-v2" → "nav bar main v2": words the keyword rules can match. */
 export function words(name: string): string {
   return name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
     .replace(/[_\-./\\:]+/g, " ")
     .replace(/\s+/g, " ")
@@ -49,29 +51,30 @@ const TABLE_TAGS = new Set(["table", "thead", "tbody", "tfoot"]);
 
 /** Keyword → tag, tried in order against the layer's words. */
 const NAME_RULES: ReadonlyArray<[RegExp, string]> = [
-  [/\b(button|btn|cta)\b/, "button"],
-  [/\b(link|anchor)\b/, "a"],
-  [/\b(navbar|nav bar|navigation|nav|menu)\b/, "nav"],
-  [/\b(header|topbar|top bar|app bar|appbar)\b/, "header"],
-  [/\bfooter\b/, "footer"],
-  [/\b(sidebar|side bar|aside)\b/, "aside"],
+  [/\b(button|btn|cta|botao|boton)\b/, "button"],
+  [/\b(link|anchor|enlace)\b/, "a"],
+  [/\b(navbar|nav bar|navigation|navegacao|navegacion|nav|menu)\b/, "nav"],
+  [/\b(header|topbar|top bar|app bar|appbar|cabecalho|cabecera|encabezado|topo)\b/, "header"],
+  [/\b(footer|rodape|pie de pagina)\b/, "footer"],
+  [/\b(sidebar|side bar|aside|barra lateral|lateral)\b/, "aside"],
   [/\bmain\b/, "main"],
-  [/\bsection\b/, "section"],
-  [/\b(article|card|post)\b/, "article"],
-  [/\bform\b/, "form"],
+  [/\b(section|secao|seccion)\b/, "section"],
+  [/\b(article|card|post|cartao|tarjeta|artigo|articulo|postagem|publicacion)\b/, "article"],
+  [/\b(form|formulario)\b/, "form"],
   [/\btextarea\b/, "textarea"],
-  [/\b(input|text field|textfield)\b/, "input"],
-  [/\blabel\b/, "label"],
-  [/\b(dialog|modal|popup)\b/, "dialog"],
-  [/\btable\b/, "table"],
+  [/\b(input|text field|textfield|campo de texto|campo)\b/, "input"],
+  [/\b(label|rotulo|etiqueta)\b/, "label"],
+  [/\b(dialog|modal|popup|dialogo)\b/, "dialog"],
+  [/\b(table|tabela|tabla)\b/, "table"],
   [/\bvideo\b/, "video"],
-  [/\b(image|img|photo|picture|thumbnail|avatar|cover)\b/, "img"],
-  [/\bicon\b/, "svg"],
+  [/\b(image|img|photo|picture|thumbnail|avatar|cover|imagem|imagen|foto|miniatura|capa|portada)\b/, "img"],
+  [/\b(icon|icone|icono)\b/, "svg"],
 ];
 
 /** For text layers the name usually mirrors the content, so only a layer named exactly like the role counts. */
 const TEXT_NAMES: Record<string, string> = {
   heading: "h2", headline: "h2", title: "h2", subtitle: "h3", paragraph: "p", body: "p", description: "p", label: "label", link: "a", caption: "small",
+  titulo: "h2", subtitulo: "h3", paragrafo: "p", parrafo: "p", descricao: "p", descripcion: "p", legenda: "small", leyenda: "small", texto: "p", rotulo: "label", etiqueta: "label", enlace: "a",
 };
 
 export function headingForFontSize(size: number): string | undefined {

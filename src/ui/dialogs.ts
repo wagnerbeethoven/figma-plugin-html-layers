@@ -1,7 +1,8 @@
+import { toHtml } from "../shared/export";
 import { t, type Locale } from "../shared/i18n";
-import type { HistoryEntry } from "../shared/protocol";
+import type { HistoryEntry, LayerInfo } from "../shared/protocol";
 import { MAX_PATTERN_LENGTH, MAX_RULES, normalizeRules, type NameRule } from "../shared/suggest";
-import { bindDialog, byId, postToPlugin } from "./dom";
+import { bindDialog, byId, postToPlugin, showToast } from "./dom";
 
 function listItem(...children: Array<Node | string>): HTMLLIElement {
   const li = document.createElement("li");
@@ -88,5 +89,23 @@ export function initHistoryDialog() {
   byId("historyList").addEventListener("click", (event) => {
     const button = (event.target as HTMLElement).closest<HTMLElement>("button[data-id]");
     if (button?.dataset.id) postToPlugin({ type: "restore", ids: [button.dataset.id] });
+  });
+}
+
+/** Skeleton HTML of the layers in scope, with each layer's final tag. */
+export function renderExport(layers: readonly LayerInfo[], locale: Locale) {
+  const box = byId<HTMLTextAreaElement>("exportCode");
+  box.value = toHtml(layers.map((layer) => ({ depth: layer.depth, tag: layer.storedTag ?? layer.defaultTag, text: layer.text ?? "" })));
+  box.placeholder = t("export.empty", locale);
+}
+
+export function initExportDialog(scope: () => readonly LayerInfo[], locale: () => Locale) {
+  bindDialog("exportOverlay", "btnExport", "btnCloseExport", () => renderExport(scope(), locale()));
+  byId("btnCopyExport").addEventListener("click", () => {
+    const box = byId<HTMLTextAreaElement>("exportCode");
+    if (!box.value) return showToast(t("export.empty", locale()), "error");
+    box.select();
+    document.execCommand("copy");
+    showToast(t("export.copied", locale()));
   });
 }

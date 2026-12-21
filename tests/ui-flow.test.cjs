@@ -60,7 +60,7 @@ test('layers render as rows with the tag, preview and warning marker', () => {
   assert.equal(ui.rows()[2].querySelector('.preview-path').textContent, 'header > nav > a');
   assert.equal(ui.rows()[2].querySelectorAll('.issue').length, 1);
   assert.match(ui.rows()[2].querySelector('.issue').getAttribute('title'), /without any text/);
-  assert.match(ui.get('countBadge').textContent, /4 layers · 1 warning/);
+  assert.match(ui.get('countBadge').textContent, /4 layers · 1 warning · 4 to rename/);
   assert.equal(ui.get('btnRename').textContent, 'Rename all (4)');
 });
 
@@ -208,4 +208,44 @@ test('a bad message from outside is ignored', () => {
   ui.receive({ type: 'layers', layers: 'nope', opts: OPTS });
   ui.receive(null);
   assert.equal(ui.rows().length, 4);
+});
+
+test('the footer counts how many layers the rename would change', () => {
+  const ui = open([layer('1', 'Header', { preview: 'header' }), layer('2', 'header', { preview: 'header' }), layer('3', 'Nav', { preview: 'header > nav' })]);
+  assert.match(ui.get('countBadge').textContent, /3 layers · 2 to rename/);
+});
+
+test('HTML export shows the nested skeleton of the rows in scope and copies it', () => {
+  const ui = open([
+    layer('1', 'Header', { storedTag: 'header', hasChildren: true }),
+    layer('2', 'Title', { depth: 1, type: 'TEXT', defaultTag: 'h1', text: 'Hello' }),
+    layer('3', 'Footer', { defaultTag: 'footer' }),
+  ]);
+  ui.get('btnExport').dispatchEvent(new ui.window.Event('click'));
+  assert.equal(ui.get('exportCode').value, '<header>\n  <h1>Hello</h1>\n</header>\n<footer></footer>');
+  assert.ok(ui.get('exportOverlay').classList.contains('open'));
+  let copied = 0;
+  ui.document.execCommand = () => { copied++; return true; };
+  ui.get('btnCopyExport').dispatchEvent(new ui.window.Event('click'));
+  assert.equal(copied, 1);
+  assert.match(ui.get('toast').textContent, /HTML copied/);
+  ui.get('btnCloseExport').dispatchEvent(new ui.window.Event('click'));
+  ui.get('searchInput').value = 'footer';
+  ui.fire(ui.get('searchInput'), 'input');
+  ui.flush(120);
+  ui.get('btnExport').dispatchEvent(new ui.window.Event('click'));
+  assert.equal(ui.get('exportCode').value, '<footer></footer>');
+});
+
+test('scrolling the list renders the rows at the new position', () => {
+  const ui = open(Array.from({ length: 500 }, (_, i) => layer(String(i), `Layer ${i}`)));
+  const list = ui.get('layerList');
+  Object.defineProperty(list, 'clientHeight', { value: 280, configurable: true });
+  list.scrollTop = 28 * 300;
+  list.dispatchEvent(new ui.window.Event('scroll'));
+  const ids = ui.rows().map(r => Number(r.dataset.id));
+  assert.ok(Math.min(...ids) > 250 && Math.min(...ids) <= 300, `first row ${Math.min(...ids)}`);
+  assert.ok(Math.max(...ids) >= 310 && Math.max(...ids) < 340, `last row ${Math.max(...ids)}`);
+  assert.equal(ui.rows().length, ids.length);
+  assert.ok(!ids.includes(0));
 });

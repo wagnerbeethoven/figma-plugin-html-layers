@@ -16,6 +16,7 @@
     <div class="header-actions">
       <select class="lang-select" id="langSelect" data-i18n-aria-label="aria.language"></select>
       <button class="btn-icon" id="btnRules" type="button" data-i18n="header.rules"></button>
+      <button class="btn-icon" id="btnExport" type="button" data-i18n="header.export"></button>
       <button class="btn-icon" id="btnHistory" type="button" data-i18n="header.history"></button>
       <button class="btn-icon" id="btnAbout" type="button">
         <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
@@ -144,6 +145,20 @@
     </div>
   </div>
 
+  <div class="modal-overlay" id="exportOverlay" role="dialog" aria-modal="true" aria-labelledby="exportTitle">
+    <div class="modal">
+      <div class="dlg-header">
+        <h2 id="exportTitle" data-i18n="export.title"></h2>
+        <button type="button" class="btn-close-text" id="btnCloseExport" data-i18n="about.close"></button>
+      </div>
+      <div class="dlg-body">
+        <p class="dlg-desc" data-i18n="export.description"></p>
+        <textarea class="export-code" id="exportCode" readonly spellcheck="false" data-i18n-aria-label="export.title"></textarea>
+        <button type="button" class="btn-sm btn-sm-primary" id="btnCopyExport" data-i18n="export.copy"></button>
+      </div>
+    </div>
+  </div>
+
   <div class="modal-overlay" id="aboutOverlay" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
     <div class="modal">
 
@@ -197,6 +212,14 @@
         <div>
           <p class="dlg-section-label" data-i18n="about.links"></p>
           <div class="dlg-links">
+            <a class="dlg-link-row" href="https://github.com/wagnerbeethoven/figma-plugin-html-layers/issues/new/choose" target="_blank" rel="noopener">
+              <span class="dlg-link-icon">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                </svg>
+              </span>
+              <span data-i18n="about.feedback"></span>
+            </a>
             <a class="dlg-link-row" href="https://linktr.ee/wagnerbeethoven" target="_blank" rel="noopener">
               <span class="dlg-link-icon">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">

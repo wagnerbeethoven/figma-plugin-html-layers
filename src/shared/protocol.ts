@@ -20,6 +20,8 @@ export interface LayerInfo {
   restorable: boolean;
   /** True when the layer has listed children, so the list can collapse it. */
   hasChildren: boolean;
+  /** First 200 characters of a text layer, for the HTML export. Empty for other layers. */
+  text: string;
   /** Semantic problems with this layer's tag in its place in the tree. */
   issues: IssueCode[];
 }

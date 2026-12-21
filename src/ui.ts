@@ -3,7 +3,7 @@ import { DEFAULT_OPTIONS, MAX_DEPTH_CHOICES, normalizeOptions, type RenameOption
 import type { HistoryEntry, LayerInfo, PluginMessage } from "./shared/protocol";
 import { normalizeRules, type NameRule } from "./shared/suggest";
 import { initAbout, renderAbout } from "./ui/about";
-import { initHistoryDialog, initRulesDialog, renderHistory, renderRules } from "./ui/dialogs";
+import { initExportDialog, initHistoryDialog, initRulesDialog, renderHistory, renderRules } from "./ui/dialogs";
 import { byId, isDialogOpen, makeOption, postToPlugin, showToast } from "./ui/dom";
 import { initTagSelects, renderActions, renderCount, renderList, scopeLayers, visibleLayers, type ListState } from "./ui/list";
 
@@ -197,6 +197,7 @@ initRulesDialog(() => state.rules, (rules) => {
   postToPlugin({ type: "set-rules", rules });
 });
 initHistoryDialog();
+initExportDialog(() => scopeLayers(state), () => state.locale);
 
 // ── Footer ────────────────────────────────────────────────────────────────────
 const scopeIds = () => scopeLayers(state).map((layer) => layer.id);

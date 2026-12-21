@@ -171,6 +171,7 @@ export function renderCount(state: ListState) {
   else if (state.query.trim()) text = t("footer.filtered", locale, { m: shown, n: layers.length });
   else text = tn("footer.count", layers.length, locale);
   const warnings = layers.filter((layer) => layer.issues.length).length;
+  const changing = layers.filter((layer) => layer.preview !== layer.name).length;
   const el = byId("countBadge");
   el.textContent = text;
   if (warnings) {
@@ -179,6 +180,7 @@ export function renderCount(state: ListState) {
     badge.textContent = ` · ${tn("footer.issues", warnings, locale)}`;
     el.append(badge);
   }
+  if (layers.length && !truncated) el.append(` · ${t("footer.toRename", locale, { n: changing })}`);
 }
 
 export function renderActions(state: ListState) {

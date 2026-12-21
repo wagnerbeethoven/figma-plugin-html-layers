@@ -44,6 +44,7 @@ header > nav > ul > li · 1 > a [CTA Button]
 | **Attributes** | Optional `a(href=…)` and `img(alt=…)` |
 | **Skip options** | Instance contents, hidden and locked layers |
 | **Search and collapse** | Filter by name, tag or path; collapse any level |
+| **HTML export** | Copy the layers in scope as a nested HTML skeleton |
 | **History** | Renames of this session, restorable one by one |
 | **Persistent tags** | Assignments saved per layer via `pluginData` — survive file reopens |
 | **Restore names** | Brings back the names from before the rename (only if you did not rename the layer since) |
@@ -114,7 +115,7 @@ html-layers/
 │   ├── ui.html          # UI template: markup; styles and script are inlined at build
 │   ├── ui.css           # UI styles
 │   ├── backend/         # nodes.ts (pluginData, node facts), layers.ts (selection → list)
-│   ├── shared/          # path.ts (naming), suggest.ts (auto tags, rules), lint.ts (warnings), tags.ts, i18n.ts, protocol.ts
+│   ├── shared/          # path.ts (naming), suggest.ts (auto tags, rules), lint.ts (warnings), export.ts (HTML skeleton), tags.ts, i18n.ts, protocol.ts
 │   └── ui/              # list.ts (windowed list), dialogs.ts (rules, history), about.ts, icons.ts, dom.ts
 ├── tests/               # core (naming, suggestions, warnings, i18n), backend (fake figma), UI (static checks and happy-dom flows)
 ├── scripts/test.js      # test runner

@@ -5,6 +5,21 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- **HTML skeleton export** (header button "HTML"): the layers in scope as nested HTML with your final tags and the text of text layers (`<a href="#">`, `<img src="" alt="…">`), ready to copy.
+- The footer shows how many layers the rename would change ("15 to rename").
+- Tag suggestions also understand Portuguese and Spanish names (`Botão`, `Rodapé`, `Cabeçalho`, `Tarjeta`, `Formulário`, `Título`…), with or without accents.
+- "Send feedback or report a problem" link in About.
+
+### Internal
+
+- `shared/export.ts` (pure, tested); UI flow tests for export, footer count and list scrolling (56 tests).
+
+---
+
 ## [1.2.0] — 2026-12-21
 
 ### Added

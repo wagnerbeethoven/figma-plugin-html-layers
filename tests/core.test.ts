@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { DEFAULT_OPTIONS, createPathBuilder, normalizeOptions, type RenameOptions, type TreeNode } from "../src/shared/path";
 import { createTagResolver, headingForFontSize, normalizeRules, words, type NodeFacts } from "../src/shared/suggest";
 import { findIssues } from "../src/shared/lint";
+import { toHtml } from "../src/shared/export";
 import { TAG_GROUPS, defaultTagFor, isKnownTag } from "../src/shared/tags";
 import { MESSAGES, SUPPORTED_LOCALES, detectLocale, t, tn } from "../src/shared/i18n";
 
@@ -241,4 +242,44 @@ test("lint: links and buttons need text below them", () => {
   ] });
   assert.deepEqual(out.empty, ["empty-interactive"]);
   assert.equal(out.full, undefined);
+});
+
+test("suggest: Portuguese and Spanish names, with or without accents", () => {
+  assert.equal(words("Cabeçalho Principal"), "cabecalho principal");
+  const r = resolver({ id: "root", name: "Pagina", children: [
+    { id: "1", name: "Botão principal" }, { id: "2", name: "Rodapé" }, { id: "3", name: "Cabeçalho" },
+    { id: "4", name: "Tarjeta de producto" }, { id: "5", name: "Imagen hero" }, { id: "6", name: "Formulário de contato" },
+    { id: "7", name: "Navegação" }, { id: "8", name: "Ícone seta" },
+  ] });
+  const got = ["1", "2", "3", "4", "5", "6", "7", "8"].map((id) => r.tags.suggest(r.node(id)));
+  assert.deepEqual(got, ["button", "footer", "header", "article", "img", "form", "nav", "svg"]);
+  const text = { id: "t", type: "TEXT", name: "Título", facts: { fontSize: 14, textLength: 10 } };
+  const t2 = resolver({ id: "root", name: "Pagina", children: [text] });
+  assert.equal(t2.tags.suggest(t2.node("t")), "h2");
+});
+
+test("export: nests by depth, keeps text, closes void tags and escapes", () => {
+  const html = toHtml([
+    { depth: 0, tag: "header", text: "" },
+    { depth: 1, tag: "h1", text: "Fish & <Chips>" },
+    { depth: 1, tag: "img", text: "Logo" },
+    { depth: 1, tag: "nav", text: "" },
+    { depth: 2, tag: "a", text: "Home" },
+    { depth: 0, tag: "footer", text: "" },
+  ]);
+  assert.equal(html, [
+    "<header>",
+    "  <h1>Fish &amp; &lt;Chips&gt;</h1>",
+    '  <img src="" alt="Logo">',
+    "  <nav>",
+    '    <a href="#">Home</a>',
+    "  </nav>",
+    "</header>",
+    "<footer></footer>",
+  ].join("\n"));
+});
+
+test("export: a partial scope starts at the left margin and empty input gives nothing", () => {
+  assert.equal(toHtml([{ depth: 3, tag: "ul", text: "" }, { depth: 4, tag: "li", text: "One" }]), "<ul>\n  <li>One</li>\n</ul>");
+  assert.equal(toHtml([]), "");
 });
