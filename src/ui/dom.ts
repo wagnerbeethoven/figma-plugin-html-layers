@@ -35,18 +35,32 @@ export function isDialogOpen(): boolean {
   return dialogs.some((overlay) => overlay.classList.contains("open"));
 }
 
-/** Wires a modal: the open button, the close button, a click on the backdrop and Esc. Focus returns to the opener. */
-export function bindDialog(overlayId: string, openId: string, closeId: string, onOpen?: () => void) {
+/**
+ * Wires a modal: the close button, a click on the backdrop and Esc. With an opener id it also opens on that button;
+ * either way it returns `open`. Focus goes back to whatever had it before the dialog opened.
+ */
+export function bindDialog(overlayId: string, openId: string | null, closeId: string, onOpen?: () => void): () => void {
   const overlay = byId(overlayId);
-  const opener = byId(openId);
   dialogs.push(overlay);
-  const close = () => { overlay.classList.remove("open"); opener.focus(); };
-  opener.addEventListener("click", () => { onOpen?.(); overlay.classList.add("open"); byId(closeId).focus(); });
+  let returnTo: HTMLElement | null = null;
+  const close = () => { overlay.classList.remove("open"); returnTo?.focus(); };
+  const open = () => {
+    returnTo = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    onOpen?.();
+    overlay.classList.add("open");
+    byId(closeId).focus();
+  };
+  if (openId) byId(openId).addEventListener("click", open);
   byId(closeId).addEventListener("click", close);
   overlay.addEventListener("click", (event) => { if (event.target === overlay) close(); });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && overlay.classList.contains("open")) close();
   });
+  return open;
+}
+
+export function closeDialog(overlayId: string) {
+  byId(overlayId).classList.remove("open");
 }
 
 export function makeOption(label: string, value: string): HTMLOptionElement {

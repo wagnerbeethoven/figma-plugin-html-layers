@@ -1,3 +1,4 @@
+import type { AttributeName, Attrs } from "./attributes";
 import type { TreeNode } from "./path";
 
 /** Codes of the semantic checks; each has a message `issue.<code>` in the translations. */
@@ -11,11 +12,14 @@ export type IssueCode =
   | "legend-outside-fieldset"
   | "figcaption-outside-figure"
   | "summary-outside-details"
-  | "empty-interactive";
+  | "empty-interactive"
+  | "img-without-alt"
+  | "input-without-type";
 
 export const ISSUE_CODES: readonly IssueCode[] = [
   "multiple-h1", "heading-skip", "li-outside-list", "dt-dd-outside-dl", "row-outside-table",
   "cell-outside-row", "legend-outside-fieldset", "figcaption-outside-figure", "summary-outside-details", "empty-interactive",
+  "img-without-alt", "input-without-type",
 ];
 
 export interface LintInput {
@@ -24,6 +28,10 @@ export interface LintInput {
   tagOf(node: TreeNode): string;
   /** True when the layer is a text layer with content. */
   hasText(node: TreeNode): boolean;
+  /** Attributes of a layer as they will be exported (the user's, else the automatic ones). */
+  attrsOf?(node: TreeNode): Attrs;
+  /** Attributes the user turned on; a missing one is only reported while it is on. */
+  enabledAttributes?: readonly AttributeName[];
 }
 
 const headingLevel = (tag: string) => (/^h[1-6]$/.test(tag) ? Number(tag[1]) : 0);
@@ -66,6 +74,11 @@ export function findIssues(input: LintInput): Map<string, IssueCode[]> {
     if (level) {
       if (lastLevel && level > lastLevel + 1) add(node, "heading-skip");
       lastLevel = level;
+    }
+
+    if (input.attrsOf && input.enabledAttributes) {
+      if (tag === "img" && input.enabledAttributes.includes("alt") && !input.attrsOf(node).alt) add(node, "img-without-alt");
+      if (tag === "input" && input.enabledAttributes.includes("type") && !input.attrsOf(node).type) add(node, "input-without-type");
     }
 
     const parent = node.parent && node.parent.type !== "PAGE" && node.parent.type !== "DOCUMENT" ? node.parent : null;

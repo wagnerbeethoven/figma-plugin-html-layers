@@ -1,4 +1,5 @@
 import type { Locale } from "./i18n";
+import type { Attrs } from "./attributes";
 import type { IssueCode } from "./lint";
 import type { RenameOptions } from "./path";
 import type { NameRule, SuggestionReason } from "./suggest";
@@ -22,6 +23,10 @@ export interface LayerInfo {
   restorable: boolean;
   /** True when the layer has listed children, so the list can collapse it. */
   hasChildren: boolean;
+  /** Attributes the user set on this layer (from its annotation). */
+  attrs: Attrs;
+  /** Attributes the plugin worked out itself; `attrs` wins over these. */
+  autoAttrs: Attrs;
   /** First 200 characters of a text layer, for the HTML export. Empty for other layers. */
   text: string;
   /** Semantic problems with this layer's tag in its place in the tree. */
@@ -49,6 +54,7 @@ export type UiMessage =
   | { type: "set-options"; opts: RenameOptions }
   | { type: "set-locale"; locale: Locale }
   | { type: "set-rules"; rules: NameRule[] }
+  | { type: "set-attrs"; id: string; attrs: Attrs }
   | { type: "set-tags"; tags: Array<{ id: string; tag: string }> }
   | { type: "rename"; ids: string[] }
   | { type: "restore"; ids: string[] }
@@ -59,6 +65,7 @@ export type PluginMessage =
   | { type: "prefs"; prefs: Prefs }
   | { type: "layers"; layers: LayerInfo[]; opts: RenameOptions; truncated: boolean }
   | { type: "history"; entries: HistoryEntry[] }
+  | { type: "attrs-saved"; annotated: boolean }
   | { type: "renamed"; count: number }
   | { type: "restored"; count: number }
   | { type: "failed"; reason: string };

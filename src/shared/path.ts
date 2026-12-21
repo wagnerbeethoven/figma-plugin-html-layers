@@ -2,6 +2,7 @@
  * Pure naming rules. No Figma API here, so the logic can be unit tested:
  * the backend adapts SceneNodes to `TreeNode` and supplies the tag lookups.
  */
+import { DEFAULT_ATTRIBUTES, normalizeAttributeNames, type AttributeName } from "./attributes";
 export interface RenameOptions {
   includeOriginalName: boolean;
   numberSiblings: boolean;
@@ -9,8 +10,8 @@ export interface RenameOptions {
   pathMode: "full" | "leaf";
   /** Segments kept from the end of the path; 0 keeps them all. */
   maxDepth: number;
-  /** Add `a(href=…)` / `img(alt=…)` after the tag. */
-  attributes: boolean;
+  /** Attributes written after the tag, like `a(href=…)`; empty for none. */
+  attributes: AttributeName[];
   skipInstances: boolean;
   skipHidden: boolean;
   skipLocked: boolean;
@@ -22,7 +23,7 @@ export const DEFAULT_OPTIONS: RenameOptions = {
   separator: " > ",
   pathMode: "full",
   maxDepth: 0,
-  attributes: false,
+  attributes: [],
   skipInstances: false,
   skipHidden: false,
   skipLocked: false,
@@ -48,7 +49,7 @@ export interface PathSources {
   /** Name to show in `[brackets]`: the layer's own name, never one this plugin wrote. */
   originalNameOf(node: TreeNode): string;
   /** Text added right after the tag, such as `(href=/home)`. Only asked for when the option is on. */
-  attributesOf?(node: TreeNode, tag: string): string;
+  attributesOf?(node: TreeNode, tag: string, enabled: readonly string[]): string;
 }
 
 /**
@@ -65,8 +66,14 @@ export function normalizeOptions(value: unknown): RenameOptions | null {
     if (o[key] === undefined) return DEFAULT_OPTIONS[key] as boolean;
     return typeof o[key] === "boolean" ? (o[key] as boolean) : null;
   };
-  const attributes = flag("attributes"), skipInstances = flag("skipInstances"), skipHidden = flag("skipHidden"), skipLocked = flag("skipLocked");
-  if (attributes === null || skipInstances === null || skipHidden === null || skipLocked === null) return null;
+  const skipInstances = flag("skipInstances"), skipHidden = flag("skipHidden"), skipLocked = flag("skipLocked");
+  if (skipInstances === null || skipHidden === null || skipLocked === null) return null;
+  // 1.2 saved a single on/off switch; it meant "href and alt".
+  let attributes: AttributeName[];
+  if (o.attributes === undefined) attributes = [];
+  else if (typeof o.attributes === "boolean") attributes = o.attributes ? [...DEFAULT_ATTRIBUTES] : [];
+  else if (Array.isArray(o.attributes)) attributes = normalizeAttributeNames(o.attributes);
+  else return null;
   const maxDepth = o.maxDepth === undefined ? 0 : o.maxDepth;
   if (typeof maxDepth !== "number" || !Number.isInteger(maxDepth) || maxDepth < 0 || maxDepth > 20) return null;
   return {
@@ -119,7 +126,7 @@ export function createPathBuilder(options: RenameOptions, sources: PathSources):
     if (cached !== undefined) return cached;
     const tag = tagOf(node);
     let part = tag;
-    if (options.attributes && sources.attributesOf) part += sources.attributesOf(node, tag);
+    if (options.attributes.length && sources.attributesOf) part += sources.attributesOf(node, tag, options.attributes);
     const parent = node.parent;
     if (options.numberSiblings && parent && !isContainerRoot(parent)) {
       const place = position(node, parent);

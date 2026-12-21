@@ -2,7 +2,9 @@ import { findIssues } from "../shared/lint";
 import { createPathBuilder, type RenameOptions } from "../shared/path";
 import { MAX_LAYERS, type LayerInfo } from "../shared/protocol";
 import type { NameRule } from "../shared/suggest";
-import { createResolution, factsOf, isRestorable, storedTag, toTree } from "./nodes";
+import { autoAttrs, explicitAttrs } from "./attrs";
+import { factsOf, isRestorable, storedTag, toTree } from "./nodes";
+import { createResolution } from "./resolution";
 
 /** True when the options say this layer and everything below it stays out of the list. */
 function isSkipped(node: SceneNode, options: RenameOptions): boolean {
@@ -32,10 +34,15 @@ export function collectLayers(selection: readonly SceneNode[], options: RenameOp
     }
   }
 
+  const explicit = new Map(listed.map((node) => [node.id, explicitAttrs(node)]));
+  const automatic = new Map(listed.map((node) => [node.id, autoAttrs(node, tags.effective(toTree(node)))]));
+
   const issues = findIssues({
     nodes: listed.map(toTree),
     tagOf: tags.effective,
     hasText: (node) => (factsOf(node).textLength ?? 0) > 0,
+    attrsOf: (node) => ({ ...automatic.get(node.id), ...explicit.get(node.id) }),
+    enabledAttributes: options.attributes,
   });
 
   const layers = listed.map((node, i): LayerInfo => ({
@@ -49,6 +56,8 @@ export function collectLayers(selection: readonly SceneNode[], options: RenameOp
     preview: pathOf(toTree(node)),
     restorable: isRestorable(node),
     hasChildren: "children" in node && node.children.length > 0 && !(options.skipInstances && node.type === "INSTANCE"),
+    attrs: explicit.get(node.id) ?? {},
+    autoAttrs: automatic.get(node.id) ?? {},
     text: node.type === "TEXT" ? node.characters.slice(0, 200) : "",
     issues: issues.get(node.id) ?? [],
   }));

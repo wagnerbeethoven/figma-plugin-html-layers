@@ -411,3 +411,28 @@ body {
 }
 .rule-hint[hidden] { display: none; }
 .rule-hint-text { flex: 1; min-width: 0; color: var(--figma-color-text); }
+
+.toggle-label.as-button { background: none; border: 0; border-right: 1px solid var(--figma-color-border); font-family: inherit; }
+.toggle-label.as-button:last-of-type { border-right: none; }
+
+.attr-choices { display: flex; flex-direction: column; gap: 2px; }
+.attr-choice { display: flex; align-items: center; gap: 8px; padding: 5px 4px; font-size: 12px; cursor: pointer; border-radius: 4px; }
+.attr-choice:hover { background: var(--figma-color-bg-secondary); }
+.attr-choice input { accent-color: var(--plugin-accent); }
+.attr-choice code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 11px; min-width: 76px; }
+.attr-choice .hint { color: var(--figma-color-text-secondary); font-size: 11px; }
+
+.attr-form { display: grid; grid-template-columns: 84px 1fr; gap: 6px 8px; align-items: center; }
+.attr-form label { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 11px; }
+.attr-form input {
+  width: 100%; box-sizing: border-box; font: inherit; font-size: 12px; padding: 5px 7px;
+  color: var(--figma-color-text); background: var(--figma-color-bg); border: 1px solid var(--figma-color-border); border-radius: 5px;
+}
+.attr-actions { display: flex; justify-content: flex-end; gap: 6px; }
+
+.attr-btn {
+  flex: none; margin-left: 4px; padding: 0 4px; border: 1px solid transparent; border-radius: 3px; background: none;
+  font: 600 10px/16px ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--figma-color-text-secondary); opacity: 0.4; cursor: pointer;
+}
+.layer-row:hover .attr-btn, .attr-btn:focus-visible, .attr-btn.has { opacity: 1; }
+.attr-btn.has { color: var(--plugin-accent); border-color: var(--plugin-accent); }

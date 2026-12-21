@@ -1,8 +1,11 @@
-/** One layer as the HTML export sees it: its place in the tree, its final tag and its text. */
+import { ATTRIBUTE_NAMES, type Attrs } from "./attributes";
+
+/** One layer as the HTML export sees it: its place in the tree, its final tag, its text and its attributes. */
 export interface ExportNode {
   depth: number;
   tag: string;
   text: string;
+  attrs?: Attrs;
 }
 
 const VOID_TAGS = new Set(["img", "input", "hr", "br"]);
@@ -12,11 +15,21 @@ export function escapeText(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-function openTag(tag: string, text: string): string {
-  if (tag === "a") return '<a href="#">';
-  if (tag === "img") return `<img src="" alt="${escapeText(text)}">`;
-  if (tag === "input") return '<input type="text">';
-  return `<${tag}>`;
+const quote = (name: string, value: string) => ` ${name}="${escapeText(value)}"`;
+
+function openTag(tag: string, text: string, attrs: Attrs = {}): string {
+  let head = "";
+  const handled = new Set<string>();
+  const put = (name: keyof Attrs, fallback?: string) => {
+    const value = attrs[name] ?? fallback;
+    handled.add(name);
+    if (value !== undefined) head += quote(name, value);
+  };
+  if (tag === "a") put("href", "#");
+  if (tag === "img") { head += ' src=""'; put("alt", text); }
+  if (tag === "input") put("type", "text");
+  for (const name of ATTRIBUTE_NAMES) if (!handled.has(name) && attrs[name]) head += quote(name, attrs[name]!);
+  return `<${tag}${head}>`;
 }
 
 /**
@@ -43,11 +56,11 @@ export function toHtml(nodes: readonly ExportNode[]): string {
     const next = nodes[i + 1];
     const hasChildren = !!next && next.depth - base > depth;
     if (VOID_TAGS.has(node.tag)) {
-      lines.push(pad + openTag(node.tag, node.text));
+      lines.push(pad + openTag(node.tag, node.text, node.attrs));
     } else if (!hasChildren) {
-      lines.push(`${pad}${openTag(node.tag, node.text)}${escapeText(node.text)}</${node.tag}>`);
+      lines.push(`${pad}${openTag(node.tag, node.text, node.attrs)}${escapeText(node.text)}</${node.tag}>`);
     } else {
-      lines.push(pad + openTag(node.tag, node.text));
+      lines.push(pad + openTag(node.tag, node.text, node.attrs));
       open.push({ tag: node.tag, depth });
     }
   });

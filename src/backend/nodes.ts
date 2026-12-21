@@ -1,5 +1,5 @@
-import type { PathSources, TreeNode } from "../shared/path";
-import { createTagResolver, type NameRule, type NodeFacts, type TagResolver } from "../shared/suggest";
+import type { TreeNode } from "../shared/path";
+import type { NodeFacts } from "../shared/suggest";
 import { isKnownTag } from "../shared/tags";
 
 /** pluginData keys. A tag is only written when the user picks one. */
@@ -20,7 +20,7 @@ export function toTree(node: SceneNode): TreeNode {
   return node as unknown as TreeNode;
 }
 
-function scene(node: TreeNode): SceneNode {
+export function scene(node: TreeNode): SceneNode {
   return node as unknown as SceneNode;
 }
 
@@ -90,7 +90,7 @@ export function factsOf(tree: TreeNode): NodeFacts {
 const HREF_SEARCH_LIMIT = 40;
 
 /** Link target of the first text layer at or below `node`, if the text carries a hyperlink. */
-function hrefBelow(root: SceneNode): string | undefined {
+export function hrefBelow(root: SceneNode): string | undefined {
   const stack: SceneNode[] = [root];
   let looked = 0;
   while (stack.length && looked++ < HREF_SEARCH_LIMIT) {
@@ -104,44 +104,4 @@ function hrefBelow(root: SceneNode): string | undefined {
     if ("children" in node) stack.push(...node.children);
   }
   return undefined;
-}
-
-const ATTRIBUTE_MAX = 40;
-const clip = (value: string) => (value.length > ATTRIBUTE_MAX ? value.slice(0, ATTRIBUTE_MAX - 1) + "…" : value);
-
-function attributesOf(tree: TreeNode, tag: string): string {
-  const node = scene(tree);
-  if (tag === "a") {
-    const href = hrefBelow(node);
-    return href ? `(href=${clip(href)})` : "";
-  }
-  if (tag === "img") {
-    const alt = ownName(node).trim();
-    return alt ? `(alt=${clip(alt)})` : "";
-  }
-  return "";
-}
-
-export interface Resolution {
-  tags: TagResolver;
-  sources: PathSources;
-}
-
-/** Tag lookups and naming sources for one pass over the tree. Build a new one after tags, rules or names change. */
-export function createResolution(rules: readonly NameRule[]): Resolution {
-  const tags = createTagResolver({
-    stored: (node) => storedTag(scene(node)),
-    facts: factsOf,
-    nameOf: (node) => ownName(scene(node)),
-
-    rules,
-  });
-  return {
-    tags,
-    sources: {
-      tagOf: tags.effective,
-      originalNameOf: (node) => ownName(scene(node)),
-      attributesOf,
-    },
-  };
 }

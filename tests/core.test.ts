@@ -4,6 +4,7 @@ import { DEFAULT_OPTIONS, createPathBuilder, normalizeOptions, type RenameOption
 import { createTagResolver, headingForFontSize, normalizeRules, words, type NodeFacts } from "../src/shared/suggest";
 import { findIssues } from "../src/shared/lint";
 import { toHtml } from "../src/shared/export";
+import { cleanValue, formatAttributeLines, formatNameAttributes, inputTypeFromName, mergeAttributeLines, nameValue, normalizeAttributeNames, normalizeAttrs, parseAttributeLines } from "../src/shared/attributes";
 import { createLearner, ruleStem, stemOf } from "../src/shared/learn";
 import { CONCEPTS, TEXT_ROLES, VOCABULARIES, normalizeText } from "../src/shared/vocabulary";
 import { TAG_GROUPS, defaultTagFor, isKnownTag } from "../src/shared/tags";
@@ -97,10 +98,10 @@ test("maxDepth keeps only the last segments of the path", () => {
 
 test("attributes are added after the tag, before numbering", () => {
   const { li1, li2 } = tree();
-  const build = createPathBuilder({ ...DEFAULT_OPTIONS, numberSiblings: true, attributes: true, pathMode: "leaf" }, {
+  const build = createPathBuilder({ ...DEFAULT_OPTIONS, numberSiblings: true, attributes: ["href"], pathMode: "leaf" }, {
     tagOf: (n) => (n as { tag?: string }).tag ?? "div",
     originalNameOf: (n) => n.name,
-    attributesOf: (n, tag) => (tag === "li" && n.id === "4" ? "(x=1)" : ""),
+    attributesOf: (n, tag, enabled) => (tag === "li" && n.id === "4" && enabled.includes("href") ? "(x=1)" : ""),
   });
   assert.equal(build(li1), "li(x=1) · 1");
   assert.equal(build(li2), "li · 2");
@@ -405,4 +406,81 @@ test("learn: the same correction on two different layers proposes a rule, once p
   learner.record("11", "Menu 1", "ul", "nav");
   learner.record("11", "Menu 1", "ol", "nav");
   assert.equal(learner.record("12", "Menu 2", "ul", "nav"), null, "a layer moved to another tag stops counting for the first");
+});
+
+test("attributes: only catalog names, in catalog order; values are one clean line", () => {
+  assert.deepEqual(normalizeAttributeNames(["type", "bogus", "href", "href"]), ["href", "type"]);
+  assert.deepEqual(normalizeAttributeNames("href"), []);
+  assert.deepEqual(normalizeAttrs({ alt: "  A   cat \n picture ", role: "", onclick: "x", href: 3 }), { alt: "A cat picture" });
+  assert.equal(cleanValue("x".repeat(300)).length, 200);
+});
+
+test("attributes: annotation lines are read, written back and merged without touching other lines", () => {
+  const note = "Hero link\n- href=https://x.com/a?b=1,2\nrole = button\nonclick=evil\nplain text = not a line";
+  assert.deepEqual(parseAttributeLines(note), { href: "https://x.com/a?b=1,2", role: "button" });
+  assert.equal(formatAttributeLines({ role: "nav", href: "/home" }), "href=/home\nrole=nav");
+  assert.equal(mergeAttributeLines(note, { alt: "Logo" }), "Hero link\nonclick=evil\nplain text = not a line\nalt=Logo");
+  assert.equal(mergeAttributeLines("href=/a", {}), "");
+  assert.equal(mergeAttributeLines("", { id: "top" }), "id=top");
+});
+
+test("attributes: a name shows only enabled attributes, without characters that break the format", () => {
+  const attrs = { href: "/a,b (c)=d", role: "nav", alt: "x".repeat(80) };
+  assert.equal(formatNameAttributes(attrs, ["href", "role"]), "(href=/a b c d, role=nav)");
+  assert.equal(formatNameAttributes(attrs, []), "");
+  assert.equal(formatNameAttributes({ role: "nav" }, ["href"]), "");
+  assert.equal(nameValue("x".repeat(80)).length, 40);
+  assert.ok(nameValue("x".repeat(80)).endsWith("…"));
+});
+
+test("attributes: input type is guessed from the layer name", () => {
+  assert.equal(inputTypeFromName("email field"), "email");
+  assert.equal(inputTypeFromName("senha"), "password");
+  assert.equal(inputTypeFromName("checkbox terms"), "checkbox");
+  assert.equal(inputTypeFromName("name"), undefined);
+});
+
+test("options: the 1.2 attributes switch becomes href and alt, a list is cleaned, junk is rejected", () => {
+  const base = { includeOriginalName: false, numberSiblings: false, separator: " > ", pathMode: "full" };
+  assert.deepEqual(normalizeOptions({ ...base, attributes: true })?.attributes, ["href", "alt"]);
+  assert.deepEqual(normalizeOptions({ ...base, attributes: false })?.attributes, []);
+  assert.deepEqual(normalizeOptions({ ...base })?.attributes, []);
+  assert.deepEqual(normalizeOptions({ ...base, attributes: ["role", "zzz", "alt"] })?.attributes, ["alt", "role"]);
+  assert.equal(normalizeOptions({ ...base, attributes: "href" }), null);
+});
+
+test("lint: img without alt and input without type, only while that attribute is on", () => {
+  const page = node("0:0", "PAGE", "Page", null);
+  const root = node("r", "FRAME", "Root", page);
+  const img = node("i", "RECTANGLE", "Rectangle 4", root, "img");
+  const logo = node("l", "RECTANGLE", "Logo", root, "img");
+  const input = node("n", "FRAME", "Field", root, "input");
+  const attrs: Record<string, Record<string, string>> = { l: { alt: "Logo" } };
+  const run = (enabledAttributes: Array<"alt" | "type">) => findIssues({
+    nodes: [root, img, logo, input], tagOf: (n) => (n as { tag?: string }).tag ?? "div", hasText: () => false,
+    attrsOf: (n) => attrs[n.id] ?? {}, enabledAttributes,
+  });
+  const both = run(["alt", "type"]);
+  assert.deepEqual(both.get("i"), ["img-without-alt"]);
+  assert.equal(both.get("l"), undefined);
+  assert.deepEqual(both.get("n"), ["input-without-type"]);
+  assert.equal(run([]).get("i"), undefined);
+  assert.equal(run(["alt"]).get("n"), undefined);
+});
+
+test("export: attributes of a layer become HTML attributes, with defaults for links, images and inputs", () => {
+  const html = toHtml([
+    { depth: 0, tag: "a", text: "Home", attrs: { href: "/home", role: "button" } },
+    { depth: 0, tag: "a", text: "Other" },
+    { depth: 0, tag: "img", text: "", attrs: { alt: 'The "logo"' } },
+    { depth: 0, tag: "input", text: "", attrs: { type: "email", id: "mail" } },
+    { depth: 0, tag: "nav", text: "", attrs: { "aria-label": "Main" } },
+  ]);
+  assert.equal(html, [
+    '<a href="/home" role="button">Home</a>',
+    '<a href="#">Other</a>',
+    '<img src="" alt="The &quot;logo&quot;">',
+    '<input type="email" id="mail">',
+    '<nav aria-label="Main"></nav>',
+  ].join("\n"));
 });

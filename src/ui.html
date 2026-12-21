@@ -39,11 +39,10 @@
         <span data-i18n="toolbar.numberSiblings"></span>
         <span class="toggle-hint">li · 1, li · 2</span>
       </label>
-      <label class="toggle-label" id="lblAttributes">
-        <input type="checkbox" id="optAttributes">
+      <button type="button" class="toggle-label as-button" id="btnAttributes">
         <span data-i18n="toolbar.attributes"></span>
-        <span class="toggle-hint">a(href=…)</span>
-      </label>
+        <span class="toggle-hint" id="attrSummary"></span>
+      </button>
     </div>
     <div class="toolbar-row">
       <div class="toolbar-item">
@@ -161,6 +160,36 @@
         <p class="dlg-desc" data-i18n="export.description"></p>
         <textarea class="export-code" id="exportCode" readonly spellcheck="false" data-i18n-aria-label="export.title"></textarea>
         <button type="button" class="btn-sm btn-sm-primary" id="btnCopyExport" data-i18n="export.copy"></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="attributesOverlay" role="dialog" aria-modal="true" aria-labelledby="attributesTitle">
+    <div class="modal">
+      <div class="dlg-header">
+        <h2 id="attributesTitle" data-i18n="attr.title"></h2>
+        <button type="button" class="btn-close-text" id="btnCloseAttributes" data-i18n="about.close"></button>
+      </div>
+      <div class="dlg-body">
+        <p class="dlg-desc" data-i18n="attr.description"></p>
+        <div class="attr-choices" id="attrChoices"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="layerAttrsOverlay" role="dialog" aria-modal="true" aria-labelledby="layerAttrsTitle">
+    <div class="modal">
+      <div class="dlg-header">
+        <h2 id="layerAttrsTitle"></h2>
+        <button type="button" class="btn-close-text" id="btnCloseLayerAttrs" data-i18n="about.close"></button>
+      </div>
+      <div class="dlg-body">
+        <p class="dlg-desc" data-i18n="layerAttr.description"></p>
+        <form class="attr-form" id="layerAttrsForm"></form>
+        <div class="attr-actions">
+          <button type="button" class="btn-sm" id="btnLayerAttrsCancel" data-i18n="layerAttr.cancel"></button>
+          <button type="button" class="btn-sm btn-sm-primary" id="btnLayerAttrsSave" data-i18n="layerAttr.save"></button>
+        </div>
       </div>
     </div>
   </div>

@@ -114,7 +114,7 @@ test('preferences are saved and applied on the next init', async () => {
   assert.equal(b.store['ui-prefs'].opts.separator, ' / ');
 });
 
-const opts = (extra = {}) => ({ includeOriginalName: false, numberSiblings: false, separator: ' > ', pathMode: 'full', maxDepth: 0, attributes: false, skipInstances: false, skipHidden: false, skipLocked: false, ...extra });
+const opts = (extra = {}) => ({ includeOriginalName: false, numberSiblings: false, separator: ' > ', pathMode: 'full', maxDepth: 0, attributes: [], skipInstances: false, skipHidden: false, skipLocked: false, ...extra });
 
 test('name rules change the suggestion, a hand-picked tag still wins, rules are saved', async () => {
   const b = backend();
@@ -197,4 +197,48 @@ test('each listed layer carries the reason for its suggested tag', async () => {
   await b.send({ type: 'init' });
   const reasons = JSON.parse(JSON.stringify(b.last('layers').layers.map(l => l.reason)));
   assert.ok(reasons.length > 0 && reasons.every(r => typeof r.code === 'string'));
+});
+
+test('attributes: set-attrs writes an annotation, shows in the name, and annotation text wins over the plugin copy', async () => {
+  const b = backend();
+  b.header.annotations = [{ label: 'Hero link\nplain note' }];
+  await b.send({ type: 'set-options', opts: opts({ attributes: ['role', 'href'], pathMode: 'leaf' }) });
+  await b.send({ type: 'set-tags', tags: [{ id: '1', tag: 'nav' }] });
+  await b.send({ type: 'set-attrs', id: '1', attrs: { role: 'tablist', onclick: 'x' } });
+  assert.equal(b.last('attrs-saved').annotated, true);
+  assert.equal(b.header.annotations.length, 2, 'the designer\'s own note is left alone');
+  assert.equal(b.header.annotations[0].label, 'Hero link\nplain note');
+  assert.equal(b.header.annotations[1].label, 'role=tablist');
+  assert.equal(b.header.getPluginData('html_attrs'), '');
+  const layer = b.last('layers').layers[0];
+  assert.deepEqual(JSON.parse(JSON.stringify(layer.attrs)), { role: 'tablist' });
+  assert.equal(layer.preview, 'nav(role=tablist)');
+  b.header.annotations = [{ label: 'role=banner' }];
+  await b.send({ type: 'set-options', opts: opts({ attributes: ['role'], pathMode: 'leaf' }) });
+  assert.equal(b.last('layers').layers[0].preview, 'nav(role=banner)');
+  await b.send({ type: 'set-attrs', id: '1', attrs: {} });
+  assert.equal(b.header.annotations.length, 0, 'an annotation that only held attributes is removed');
+});
+
+test('attributes: a layer that cannot hold annotations keeps them in plugin data', async () => {
+  const b = backend();
+  await b.send({ type: 'set-attrs', id: '2', attrs: { id: 'main-nav' } });
+  assert.equal(b.last('attrs-saved').annotated, false);
+  assert.deepEqual(JSON.parse(b.nav.getPluginData('html_attrs')), { id: 'main-nav' });
+  assert.deepEqual(JSON.parse(JSON.stringify(b.last('layers').layers[1].attrs)), { id: 'main-nav' });
+});
+
+test('attributes: the plugin works out type and alt, and warns when an image has no usable alt', async () => {
+  const b = backend();
+  b.item1.name = 'Email field';
+  b.item2.name = 'Rectangle 7';
+  await b.send({ type: 'set-tags', tags: [{ id: '3', tag: 'input' }, { id: '4', tag: 'img' }] });
+  await b.send({ type: 'set-options', opts: opts({ attributes: ['alt', 'type'], pathMode: 'leaf' }) });
+  const layers = JSON.parse(JSON.stringify(b.last('layers').layers));
+  assert.deepEqual(layers[2].autoAttrs, { type: 'email' });
+  assert.equal(layers[2].preview, 'input(type=email)');
+  assert.deepEqual(layers[3].autoAttrs, {});
+  assert.deepEqual(layers[3].issues, ['img-without-alt']);
+  await b.send({ type: 'set-attrs', id: '4', attrs: { alt: 'Product photo' } });
+  assert.deepEqual(JSON.parse(JSON.stringify(b.last('layers').layers[3].issues)), []);
 });

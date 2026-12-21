@@ -95,7 +95,7 @@ export function initHistoryDialog() {
 /** Skeleton HTML of the layers in scope, with each layer's final tag. */
 export function renderExport(layers: readonly LayerInfo[], locale: Locale) {
   const box = byId<HTMLTextAreaElement>("exportCode");
-  box.value = toHtml(layers.map((layer) => ({ depth: layer.depth, tag: layer.storedTag ?? layer.defaultTag, text: layer.text ?? "" })));
+  box.value = toHtml(layers.map((layer) => ({ depth: layer.depth, tag: layer.storedTag ?? layer.defaultTag, text: layer.text ?? "", attrs: { ...layer.autoAttrs, ...layer.attrs } })));
   box.placeholder = t("export.empty", locale);
 }
 

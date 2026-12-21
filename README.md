@@ -41,7 +41,7 @@ header > nav > ul > li · 1 > a [CTA Button]
 | **Name rules** | "Name contains X → tag Y", saved between sessions |
 | **Warnings** | Several `h1`, skipped heading levels, `li` outside a list, cells outside rows, links and buttons without text |
 | **Levels** | Keep only the last 1–5 segments of the path |
-| **Attributes** | Optional `a(href=…)` and `img(alt=…)` |
+| **Attributes** | Choose `href`, `alt`, `role`, `aria-label`, `type`, `id`, `title`, `name`; set per layer with `@`, stored as a Figma annotation |
 | **Skip options** | Instance contents, hidden and locked layers |
 | **Search and collapse** | Filter by name, tag or path; collapse any level |
 | **HTML export** | Copy the layers in scope as a nested HTML skeleton |
@@ -115,7 +115,7 @@ html-layers/
 │   ├── ui.html          # UI template: markup; styles and script are inlined at build
 │   ├── ui.css           # UI styles
 │   ├── backend/         # nodes.ts (pluginData, node facts), layers.ts (selection → list)
-│   ├── shared/          # path.ts (naming), suggest.ts (auto tags, rules), vocabulary.ts and vocab/ (name keywords per language), lint.ts (warnings), export.ts (HTML skeleton), tags.ts, i18n.ts, protocol.ts
+│   ├── shared/          # path.ts (naming), suggest.ts (auto tags, rules), vocabulary.ts and vocab/ (name keywords per language), lint.ts (warnings), attributes.ts (attribute catalog and annotation lines), export.ts (HTML skeleton), tags.ts, i18n.ts, protocol.ts
 │   └── ui/              # list.ts (windowed list), dialogs.ts (rules, history), about.ts, icons.ts, dom.ts
 ├── tests/               # core (naming, suggestions, warnings, i18n), backend (fake figma), UI (static checks and happy-dom flows)
 ├── scripts/test.js      # test runner

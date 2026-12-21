@@ -1,5 +1,8 @@
+import { writeAttrs } from "./backend/attrs";
 import { collectLayers } from "./backend/layers";
-import { ORIGINAL_NAME_KEY, WRITTEN_NAME_KEY, createResolution, isRestorable, isSceneNode, ownName, persistTag, toTree } from "./backend/nodes";
+import { ORIGINAL_NAME_KEY, WRITTEN_NAME_KEY, isRestorable, isSceneNode, ownName, persistTag, toTree } from "./backend/nodes";
+import { createResolution } from "./backend/resolution";
+import { normalizeAttrs } from "./shared/attributes";
 import { isLocale } from "./shared/i18n";
 import { DEFAULT_OPTIONS, createPathBuilder, normalizeOptions, type RenameOptions } from "./shared/path";
 import { MAX_HISTORY, type HistoryEntry, type PluginMessage, type Prefs, type UiMessage } from "./shared/protocol";
@@ -70,6 +73,12 @@ async function setTags(tags: Array<{ id: string; tag: string }>) {
   for (const node of nodes) persistTag(node, tagById.get(node.id)!);
 }
 
+async function setAttrs(id: string, attrs: unknown) {
+  const [node] = await resolveScene([id]);
+  if (!node) return;
+  post({ type: "attrs-saved", annotated: writeAttrs(node, normalizeAttrs(attrs)) });
+}
+
 async function renameLayers(ids: string[]) {
   const nodes = await resolveScene(ids);
   // Compute every name first: names of parents feed the paths of their children.
@@ -134,6 +143,11 @@ async function handle(msg: UiMessage) {
     case "set-tags":
       if (!Array.isArray(msg.tags)) return;
       await setTags(msg.tags.filter((entry) => entry && typeof entry.id === "string" && typeof entry.tag === "string"));
+      sendLayers();
+      return;
+    case "set-attrs":
+      if (typeof msg.id !== "string") return;
+      await setAttrs(msg.id, msg.attrs);
       sendLayers();
       return;
     case "rename":

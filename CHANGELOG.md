@@ -20,10 +20,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Why this tag?** Hover a tag dropdown to read the reason for the suggestion: "Auto · button: name contains “botao”", "text size 48 px", "small rounded box with one short text", "your rule: …".
 - **Rules from your corrections.** When you set the same kind of layer to the same tag on two different layers ("Chip 1", "Chip 2" → `div`), a strip offers to create the rule. "Not now" silences that pattern for the session. Default names (`Frame 3`, `Rectangle`…), names the plugin wrote and kinds a rule already covers are ignored.
 
+- **Attributes you choose.** The "Attributes" toggle became a dialog: pick any of `href`, `alt`, `role`, `aria-label`, `type`, `id`, `title`, `name` and they are written after the tag, like `nav(role=tablist, aria-label=Main)`. Each layer has an `@` button to set its own values. They are saved as a **Figma annotation** (lines like `role=tablist`) so developers see them in Dev Mode; you can also write those lines in an annotation by hand. If a layer cannot take annotations, the values stay in the plugin. The plugin fills in what it can tell: a text link (`href`), an image's own name (`alt`, never a default name like `Rectangle 5`), an input's `type` from its name (`Email field`). Your value wins over the automatic one. The HTML export uses the same attributes.
+- Warnings for an image without `alt` and an input without `type`, only while that attribute is turned on.
+- Settings saved by 1.2 keep working: the old on/off switch means `href` and `alt`.
+- "Search input" now suggests `input`, not `form`.
+
 ### Internal
 
+- `shared/attributes.ts` (catalog, parsing and merging of annotation lines, name formatting; pure and tested), `backend/attrs.ts` (reads and writes annotations), `backend/resolution.ts`.
 - `shared/learn.ts` (pure, tested); `reasonOf` in the tag resolver; `reason` on each listed layer.
-- `shared/export.ts` (pure, tested); UI flow tests for export, footer count and list scrolling (68 tests); the vocabulary test checks that every term is normalized and none points to two concepts.
+- `shared/export.ts` (pure, tested); UI flow tests for export, footer count and list scrolling (81 tests); the vocabulary test checks that every term is normalized and none points to two concepts.
 
 ---
 

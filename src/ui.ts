@@ -4,6 +4,7 @@ import type { HistoryEntry, LayerInfo, PluginMessage } from "./shared/protocol";
 import { createLearner, type RuleProposal } from "./shared/learn";
 import { MAX_RULES, normalizeRules, type NameRule } from "./shared/suggest";
 import { initAbout, renderAbout } from "./ui/about";
+import { attributeSummary, initAttributesDialog, initLayerAttributesDialog } from "./ui/attributes";
 import { initExportDialog, initHistoryDialog, initRulesDialog, renderHistory, renderRules } from "./ui/dialogs";
 import { byId, isDialogOpen, makeOption, postToPlugin, showToast } from "./ui/dom";
 import { initTagSelects, renderActions, renderCount, renderList, scopeLayers, visibleLayers, type ListState } from "./ui/list";
@@ -37,7 +38,6 @@ const searchInput = byId<HTMLInputElement>("searchInput");
 const FLAG_CONTROLS: ReadonlyArray<[keyof RenameOptions, string, string]> = [
   ["includeOriginalName", "optOriginalName", "lblOrigName"],
   ["numberSiblings", "optNumberSiblings", "lblNumSiblings"],
-  ["attributes", "optAttributes", "lblAttributes"],
   ["skipInstances", "optSkipInstances", "lblSkipInstances"],
   ["skipHidden", "optSkipHidden", "lblSkipHidden"],
   ["skipLocked", "optSkipLocked", "lblSkipLocked"],
@@ -79,6 +79,7 @@ function setLocale(locale: Locale, persist: boolean) {
   state.locale = locale;
   applyTranslations();
   renderHint();
+  syncOptionControls();
   render();
   if (persist) postToPlugin({ type: "set-locale", locale });
 }
@@ -96,6 +97,8 @@ function syncOptionControls() {
     byId<HTMLInputElement>(controlId).checked = opts[key] as boolean;
     byId(labelId).classList.toggle("active", opts[key] as boolean);
   }
+  byId("attrSummary").textContent = attributeSummary(opts.attributes, state.locale);
+  byId("btnAttributes").classList.toggle("active", opts.attributes.length > 0);
   optPathMode.value = opts.pathMode;
   // A separator saved by another build may not be in the list.
   if (!Array.from(optSeparator.options).some((option) => option.value === opts.separator)) {
@@ -166,6 +169,8 @@ listEl.addEventListener("change", (event) => {
 });
 
 listEl.addEventListener("click", (event) => {
+  const attrs = (event.target as HTMLElement).closest<HTMLElement>("[data-attrs]");
+  if (attrs?.dataset.attrs) { openLayerAttributes(attrs.dataset.attrs); return; }
   const toggle = (event.target as HTMLElement).closest<HTMLElement>("[data-toggle]");
   if (!toggle?.dataset.toggle) return;
   const id = toggle.dataset.toggle;
@@ -230,6 +235,12 @@ langSelect.addEventListener("change", () => { if (isLocale(langSelect.value)) se
 // ── Rules and history dialogs ─────────────────────────────────────────────────
 initRulesDialog(() => state.rules, applyRules);
 initHistoryDialog();
+initAttributesDialog(() => state.opts.attributes, (attributes) => {
+  state.opts = { ...state.opts, attributes };
+  syncOptionControls();
+  postToPlugin({ type: "set-options", opts: state.opts });
+}, () => state.locale);
+const openLayerAttributes = initLayerAttributesDialog((id) => state.layers.find((layer) => layer.id === id), () => state.locale);
 initExportDialog(() => scopeLayers(state), () => state.locale);
 
 // ── Footer ────────────────────────────────────────────────────────────────────
@@ -305,6 +316,9 @@ function handleMessage(msg: PluginMessage) {
     case "restored":
       if (msg.count) showToast(tn("toast.restored", msg.count, state.locale));
       else showToast(t("toast.nothingToRestore", state.locale), "error");
+      return;
+    case "attrs-saved":
+      showToast(t(msg.annotated ? "layerAttr.savedAnnotation" : "layerAttr.savedPlugin", state.locale), msg.annotated ? "success" : "error");
       return;
     case "failed":
       showToast(t("toast.failed", state.locale), "error");

@@ -85,7 +85,7 @@ export function reasonTitle(layer: LayerInfo, locale: Locale): string {
 
 /** Everything a row shows; when this string is unchanged the row is left alone. */
 function signature(layer: LayerInfo, state: ListState): string {
-  return [layer.name, layer.preview, layer.storedTag, layer.defaultTag, layer.reason?.code, layer.reason?.detail, layer.hasChildren, layer.issues.join(), state.checked.has(layer.id), state.collapsed.has(layer.id), state.locale].join("\u0001");
+  return [layer.name, layer.preview, layer.storedTag, layer.defaultTag, layer.reason?.code, layer.reason?.detail, JSON.stringify(layer.attrs), JSON.stringify(layer.autoAttrs), layer.hasChildren, layer.issues.join(), state.checked.has(layer.id), state.collapsed.has(layer.id), state.locale].join("\u0001");
 }
 
 function rowHtml(layer: LayerInfo, state: ListState): string {
@@ -98,12 +98,15 @@ function rowHtml(layer: LayerInfo, state: ListState): string {
     ? `<button type="button" class="chevron" data-toggle="${id}" aria-expanded="${!isCollapsed}" aria-label="${escapeHtml(t(isCollapsed ? "aria.expand" : "aria.collapse", locale, { name: layer.name }))}">${CHEVRON}</button>`
     : "<span></span>";
   const issue = layer.issues.length ? `<span class="issue" role="img" title="${escapeHtml(issueTitle(layer, locale))}" aria-label="${escapeHtml(issueTitle(layer, locale))}">!</span>` : "";
+  const hasAttrs = Object.keys(layer.attrs ?? {}).length > 0;
+  const attrsLabel = escapeHtml(t("aria.attributes", locale, { name: layer.name }));
+  const attrButton = `<button type="button" class="attr-btn${hasAttrs ? " has" : ""}" data-attrs="${id}" title="${attrsLabel}" aria-label="${attrsLabel}">@</button>`;
   return `<div class="layer-row${isChecked ? " checked" : ""}" data-id="${id}" data-sig="${escapeHtml(signature(layer, state))}">
       <input type="checkbox" class="row-check" data-id="${id}" aria-label="${escapeHtml(t("aria.selectRow", locale, { name: layer.name }))}"${isChecked ? " checked" : ""}>
       <div style="width:${layer.depth * INDENT_PX}px;flex-shrink:0"></div>
       ${chevron}
       <div class="layer-icon">${iconFor(layer.type)}</div>
-      <div class="layer-name-cell"><span class="layer-name" title="${name} → ${escapeHtml(layer.preview)}">${name}</span>${issue}</div>
+      <div class="layer-name-cell"><span class="layer-name" title="${name} → ${escapeHtml(layer.preview)}">${name}</span>${issue}${attrButton}</div>
       <select class="tag-select${layer.storedTag ? "" : " tag-auto"}" data-id="${id}" title="${escapeHtml(reasonTitle(layer, locale))}" aria-label="${escapeHtml(t("aria.tagFor", locale, { name: layer.name }))}">${tagOptionsHtml(layer, locale)}</select>
       <div class="preview-path" title="${escapeHtml(layer.preview)}">${escapeHtml(layer.preview)}</div>
     </div>`;

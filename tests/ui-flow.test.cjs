@@ -30,8 +30,8 @@ function fixture({ language = 'en' } = {}) {
   };
 }
 
-const OPTS = { includeOriginalName: false, numberSiblings: false, separator: ' > ', pathMode: 'full', maxDepth: 0, attributes: false, skipInstances: false, skipHidden: false, skipLocked: false };
-const layer = (id, name, o = {}) => ({ id, name, type: 'FRAME', depth: 0, storedTag: null, defaultTag: 'div', preview: name.toLowerCase(), restorable: false, hasChildren: false, issues: [], ...o });
+const OPTS = { includeOriginalName: false, numberSiblings: false, separator: ' > ', pathMode: 'full', maxDepth: 0, attributes: [], skipInstances: false, skipHidden: false, skipLocked: false };
+const layer = (id, name, o = {}) => ({ id, name, type: 'FRAME', depth: 0, storedTag: null, defaultTag: 'div', preview: name.toLowerCase(), restorable: false, hasChildren: false, issues: [], attrs: {}, autoAttrs: {}, ...o });
 const sample = () => [
   layer('1', 'Header', { storedTag: 'header', preview: 'header', hasChildren: true }),
   layer('2', 'Nav', { depth: 1, defaultTag: 'nav', preview: 'header > nav', hasChildren: true }),
@@ -157,11 +157,10 @@ test('keyboard: Ctrl+A selects the rows shown, Esc clears, Enter renames', () =>
 test('options send the full set and dim the separator and levels in item-only mode', () => {
   const ui = open();
   ui.get('optMaxDepth').value = '2';
-  ui.get('optAttributes').checked = true;
   ui.get('optSkipHidden').checked = true;
   ui.fire(ui.get('optMaxDepth'), 'change');
   const sent = JSON.parse(JSON.stringify(ui.last('set-options').opts));
-  assert.deepEqual(sent, { ...OPTS, maxDepth: 2, attributes: true, skipHidden: true });
+  assert.deepEqual(sent, { ...OPTS, maxDepth: 2, skipHidden: true });
   ui.get('optPathMode').value = 'leaf';
   ui.fire(ui.get('optPathMode'), 'change');
   assert.ok(ui.get('separatorItem').classList.contains('disabled'));
@@ -276,4 +275,44 @@ test('correcting two layers of the same kind offers a rule; Create saves it, Not
   ui.fire(ui.get('btnHintDismiss'), 'click');
   assert.equal(ui.get('ruleHint').hidden, true);
   assert.equal(ui.sent.filter(m => m.type === 'set-rules').length, 1);
+});
+
+test('the Attributes dialog chooses which attributes go into names', () => {
+  const ui = open();
+  assert.equal(ui.get('attrSummary').textContent, 'none');
+  ui.get('btnAttributes').dispatchEvent(new ui.window.Event('click'));
+  assert.ok(ui.get('attributesOverlay').classList.contains('open'));
+  const boxes = ui.document.querySelectorAll('#attrChoices input');
+  assert.equal(boxes.length, 8);
+  for (const box of boxes) if (box.value === 'href' || box.value === 'role') { box.checked = true; }
+  ui.fire(ui.get('attrChoices'), 'change');
+  assert.deepEqual([...ui.last('set-options').opts.attributes], ['href', 'role']);
+  assert.equal(ui.get('attrSummary').textContent, 'href, role');
+});
+
+test('the @ button edits one layer: fields show the values, grey hints show what the plugin knows, Save sends them', () => {
+  const ui = open([layer('1', 'Link', { defaultTag: 'a', attrs: { role: 'button' }, autoAttrs: { href: '/home' } }), layer('2', 'Other')]);
+  assert.ok(ui.rows()[0].querySelector('.attr-btn').classList.contains('has'));
+  assert.ok(!ui.rows()[1].querySelector('.attr-btn').classList.contains('has'));
+  ui.rows()[0].querySelector('.attr-btn').dispatchEvent(new ui.window.Event('click', { bubbles: true }));
+  assert.ok(ui.get('layerAttrsOverlay').classList.contains('open'));
+  assert.match(ui.get('layerAttrsTitle').textContent, /Attributes of “Link”/);
+  assert.equal(ui.get('attr-role').value, 'button');
+  assert.equal(ui.get('attr-href').value, '');
+  assert.equal(ui.get('attr-href').placeholder, '/home');
+  ui.get('attr-alt').value = '  A   photo ';
+  ui.get('attr-role').value = '';
+  ui.fire(ui.get('btnLayerAttrsSave'), 'click');
+  assert.deepEqual(JSON.parse(JSON.stringify(ui.last('set-attrs'))), { type: 'set-attrs', id: '1', attrs: { alt: 'A photo' } });
+  assert.ok(!ui.get('layerAttrsOverlay').classList.contains('open'));
+  ui.receive({ type: 'attrs-saved', annotated: true });
+  assert.match(ui.get('toast').textContent, /saved in the layer’s annotation/);
+  ui.receive({ type: 'attrs-saved', annotated: false });
+  assert.match(ui.get('toast').textContent, /cannot hold an annotation/);
+});
+
+test('HTML export carries the layer attributes', () => {
+  const ui = open([layer('1', 'Link', { defaultTag: 'a', text: 'Home', attrs: { role: 'button' }, autoAttrs: { href: '/home' } })]);
+  ui.get('btnExport').dispatchEvent(new ui.window.Event('click'));
+  assert.equal(ui.get('exportCode').value, '<a href="/home" role="button">Home</a>');
 });
