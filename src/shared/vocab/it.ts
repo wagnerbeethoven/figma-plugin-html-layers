@@ -1,0 +1,43 @@
+import type { Vocabulary } from "../vocabulary";
+
+/** Layer-name terms in this language, lowercase and without accents. Keys are the ids listed in `vocabulary.ts`. */
+export const it: Vocabulary = {
+  concepts: {
+    listItem: ["elemento di elenco", "voce di elenco"],
+    steps: ["passaggi", "numerato", "numerata"],
+    list: ["elenco", "lista"],
+    breadcrumb: ["briciole", "paginazione", "schede"],
+    divider: ["separatore", "divisore"],
+    toggle: ["casella", "interruttore", "cursore"],
+    dropdown: ["menu a tendina", "selettore"],
+    accordion: ["fisarmonica"],
+    quote: ["citazione", "testimonianza"],
+    address: ["indirizzo"],
+    badge: ["distintivo"],
+    figure: ["figura"],
+    button: ["pulsante", "bottone"],
+    nav: ["navigazione", "barra di navigazione"],
+    header: ["intestazione", "testata"],
+    footer: ["pie di pagina"],
+    aside: ["barra laterale"],
+    section: ["sezione"],
+    article: ["scheda", "articolo"],
+    form: ["modulo", "ricerca"],
+    textarea: ["area di testo"],
+    input: ["campo di testo", "campo"],
+    label: ["etichetta"],
+    dialog: ["finestra di dialogo"],
+    table: ["tabella"],
+    image: ["immagine", "copertina", "galleria"],
+    icon: ["icona"],
+    time: ["orario"],
+    hero: ["prezzi", "carosello"],
+  },
+  textRoles: {
+    heading: ["titolo"],
+    subtitle: ["sottotitolo"],
+    paragraph: ["paragrafo", "descrizione"],
+    label: ["etichetta"],
+    caption: ["didascalia"],
+  },
+};

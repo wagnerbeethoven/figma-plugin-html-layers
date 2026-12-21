@@ -15,9 +15,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - "Send feedback or report a problem" link in About.
 - **Stronger offline suggestions** (no network, no AI): structure now finds buttons (a small rounded box with one short text and at most one icon), dividers (`LINE`, or a rectangle 2 px thin → `hr`), links (linked text → `a`) and bold subheadings (`h4`). A variant takes the name of its component set. New name keywords: lists and list items, steps (`ol`), breadcrumb and pagination (`nav`), divider, checkbox/radio/switch/slider (`input`), dropdown (`select`), accordion (`details`), quote and testimonial (`blockquote`), address, badge/chip (`span`), figure, hero/banner (`section`). `hr` joins the tag list.
 
+- **Name vocabulary in data, in six languages.** The keywords that map a layer name to a tag moved from regular expressions into `shared/vocabulary.ts` and one file per language in `shared/vocab/` (English, Portuguese, Spanish, French, German, Italian). Plurals match (`Buttons`, `Cards`), `ß` and accents are ignored, and a variant of a component set uses the set's name. New terms include search (`form`), date and time (`time`), podcast and audio (`audio`), toast and snackbar (`dialog`), tabs and pagination (`nav`), pricing, FAQ and carousel (`section`), gallery (`img`). Your own rules also ignore accents now.
+
 ### Internal
 
-- `shared/export.ts` (pure, tested); UI flow tests for export, footer count and list scrolling (59 tests).
+- `shared/export.ts` (pure, tested); UI flow tests for export, footer count and list scrolling (62 tests); the vocabulary test checks that every term is normalized and none points to two concepts.
 
 ---
 

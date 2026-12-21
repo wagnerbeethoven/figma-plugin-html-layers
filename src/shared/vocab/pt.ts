@@ -1,0 +1,43 @@
+import type { Vocabulary } from "../vocabulary";
+
+/** Layer-name terms in this language, lowercase and without accents. Keys are the ids listed in `vocabulary.ts`. */
+export const pt: Vocabulary = {
+  concepts: {
+    listItem: ["item de lista", "item da lista"],
+    steps: ["passos", "numerada", "numerado"],
+    list: ["lista"],
+    breadcrumb: ["migalhas", "paginacao", "abas"],
+    divider: ["separador", "divisor"],
+    toggle: ["caixa de selecao", "alternador", "controle deslizante"],
+    dropdown: ["lista suspensa", "seletor"],
+    accordion: ["acordeao", "sanfona"],
+    quote: ["citacao", "cita", "depoimento"],
+    address: ["endereco"],
+    badge: ["selo", "insignia"],
+    figure: ["figura"],
+    button: ["botao"],
+    nav: ["navegacao"],
+    header: ["cabecalho", "topo"],
+    footer: ["rodape"],
+    aside: ["barra lateral", "lateral"],
+    section: ["secao"],
+    article: ["cartao", "artigo", "postagem"],
+    form: ["formulario", "busca", "pesquisa"],
+    textarea: ["area de texto"],
+    input: ["campo de texto", "campo"],
+    label: ["rotulo"],
+    dialog: ["dialogo"],
+    table: ["tabela"],
+    image: ["imagem", "foto", "miniatura", "capa", "galeria"],
+    icon: ["icone"],
+    time: ["horario", "hora"],
+    hero: ["precos", "planos", "carrossel"],
+  },
+  textRoles: {
+    heading: ["titulo"],
+    subtitle: ["subtitulo"],
+    paragraph: ["paragrafo", "descricao"],
+    label: ["rotulo"],
+    caption: ["legenda"],
+  },
+};

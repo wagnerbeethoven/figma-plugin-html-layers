@@ -4,6 +4,7 @@ import { DEFAULT_OPTIONS, createPathBuilder, normalizeOptions, type RenameOption
 import { createTagResolver, headingForFontSize, normalizeRules, words, type NodeFacts } from "../src/shared/suggest";
 import { findIssues } from "../src/shared/lint";
 import { toHtml } from "../src/shared/export";
+import { CONCEPTS, TEXT_ROLES, VOCABULARIES, normalizeText } from "../src/shared/vocabulary";
 import { TAG_GROUPS, defaultTagFor, isKnownTag } from "../src/shared/tags";
 import { MESSAGES, SUPPORTED_LOCALES, detectLocale, t, tn } from "../src/shared/i18n";
 
@@ -317,4 +318,39 @@ test("suggest: structure finds buttons and dividers, text finds links and bold s
   ] });
   const got = ["btn", "btnIcon", "wide", "square", "two", "line", "thin", "box", "link", "sub", "plain", "small"].map((id) => r.tags.suggest(r.node(id)));
   assert.deepEqual(got, ["button", "button", "div", "div", "div", "hr", "hr", "div", "a", "h4", "span", "span"]);
+});
+
+test("vocabulary: terms are normalized, every concept has English terms, no term points to two concepts", () => {
+  assert.deepEqual(Object.keys(VOCABULARIES).sort(), ["de", "en", "es", "fr", "it", "pt"]);
+  const owner = new Map<string, string>();
+  for (const [lang, vocabulary] of Object.entries(VOCABULARIES)) {
+    for (const [group, ids] of [["concepts", CONCEPTS], ["textRoles", TEXT_ROLES]] as const) {
+      const entries = vocabulary[group] as Record<string, string[] | undefined>;
+      for (const key of Object.keys(entries)) assert.ok(ids.some(([id]) => id === key), `${lang}: unknown ${group} id ${key}`);
+      for (const [id] of ids) {
+        for (const term of entries[id] ?? []) {
+          assert.equal(term, normalizeText(term), `${lang}/${id}: "${term}" is not normalized`);
+          const key = `${group}:${term}`;
+          assert.ok(!owner.has(key) || owner.get(key) === id, `"${term}" is in both ${owner.get(key)} and ${id}`);
+          owner.set(key, id);
+        }
+      }
+    }
+    if (lang === "en") for (const [id] of CONCEPTS) assert.ok((vocabulary.concepts[id] ?? []).length, `en: no terms for ${id}`);
+  }
+});
+
+test("suggest: French, German and Italian names, plurals and the German sharp s", () => {
+  const names = ["Bouton principal", "Pied de page", "Kopfzeile", "Fußzeile", "Schaltfläche", "Pulsante", "Intestazione", "Formulaire", "Buttons", "Cards", "Icônes", "Tabelle", "Navigazione", "Liste"];
+  const r = resolver({ id: "root", name: "Page", children: names.map((name, i) => ({ id: String(i), name })) });
+  const got = names.map((_, i) => r.tags.suggest(r.node(String(i))));
+  assert.deepEqual(got, ["button", "footer", "header", "footer", "button", "button", "header", "form", "button", "article", "svg", "table", "nav", "ul"]);
+});
+
+test("suggest: new concepts and a user rule written with accents", () => {
+  const names = ["Tooltip", "Search bar", "Pricing", "Date", "Podcast", "Toast"];
+  const r = resolver({ id: "root", name: "Page", children: names.map((name, i) => ({ id: String(i), name })) }, [{ pattern: "tooltip", tag: "span" }]);
+  assert.deepEqual(names.map((_, i) => r.tags.suggest(r.node(String(i)))), ["span", "form", "section", "time", "audio", "dialog"]);
+  const accent = resolver({ id: "root", name: "Page", children: [{ id: "1", name: "Cabeçalho do site" }] }, [{ pattern: "Cabeçalho", tag: "nav" }]);
+  assert.equal(accent.tags.suggest(accent.node("1")), "nav");
 });

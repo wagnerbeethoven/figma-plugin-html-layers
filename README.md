@@ -115,7 +115,7 @@ html-layers/
 │   ├── ui.html          # UI template: markup; styles and script are inlined at build
 │   ├── ui.css           # UI styles
 │   ├── backend/         # nodes.ts (pluginData, node facts), layers.ts (selection → list)
-│   ├── shared/          # path.ts (naming), suggest.ts (auto tags, rules), lint.ts (warnings), export.ts (HTML skeleton), tags.ts, i18n.ts, protocol.ts
+│   ├── shared/          # path.ts (naming), suggest.ts (auto tags, rules), vocabulary.ts and vocab/ (name keywords per language), lint.ts (warnings), export.ts (HTML skeleton), tags.ts, i18n.ts, protocol.ts
 │   └── ui/              # list.ts (windowed list), dialogs.ts (rules, history), about.ts, icons.ts, dom.ts
 ├── tests/               # core (naming, suggestions, warnings, i18n), backend (fake figma), UI (static checks and happy-dom flows)
 ├── scripts/test.js      # test runner
@@ -144,3 +144,7 @@ html-layers/
 ## License
 
 MIT © [Wagner Beethoven](https://github.com/wagnerbeethoven)
+
+## Adding words or a language
+
+Name keywords live in `src/shared/vocab/<language>.ts`, one list of terms per concept (`button`, `footer`, `list`…), lowercase and without accents. Add a term to the right concept, or copy a language file, register it in `src/shared/vocabulary.ts` and run `npm run check`: the vocabulary test rejects terms that are not normalized or that appear under two concepts. The order of concepts in `vocabulary.ts` is the match order.
