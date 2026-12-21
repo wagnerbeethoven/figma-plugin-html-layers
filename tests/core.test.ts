@@ -283,3 +283,38 @@ test("export: a partial scope starts at the left margin and empty input gives no
   assert.equal(toHtml([{ depth: 3, tag: "ul", text: "" }, { depth: 4, tag: "li", text: "One" }]), "<ul>\n  <li>One</li>\n</ul>");
   assert.equal(toHtml([]), "");
 });
+
+test("suggest: more name keywords (lists, steps, breadcrumb, divider, inputs, accordion, quote, hero)", () => {
+  const names = ["Card list", "List item", "Steps", "Breadcrumb", "Divider", "Checkbox", "Dropdown", "FAQ accordion", "Testimonial", "Status badge", "Hero", "Hero image", "Depoimentos"];
+  const r = resolver({ id: "root", name: "Page", children: names.map((name, i) => ({ id: String(i), name })) });
+  const got = names.map((_, i) => r.tags.suggest(r.node(String(i))));
+  assert.deepEqual(got, ["ul", "li", "ol", "nav", "hr", "input", "select", "details", "blockquote", "span", "section", "img", "blockquote"]);
+});
+
+test("suggest: a variant takes the name of its component set", () => {
+  const r = resolver({ id: "root", name: "Page", children: [
+    { id: "set", type: "COMPONENT_SET", name: "Button", children: [{ id: "v", type: "COMPONENT", name: "Size=L, State=Hover" }] },
+  ] });
+  assert.equal(r.tags.suggest(r.node("v")), "button");
+});
+
+test("suggest: structure finds buttons and dividers, text finds links and bold subheadings", () => {
+  const box = (width: number, height: number, extra: NodeFacts = {}): NodeFacts => ({ width, height, rounded: true, filled: true, ...extra });
+  const text = (id: string, facts: NodeFacts) => ({ id, type: "TEXT", name: `Text ${id}`, facts });
+  const r = resolver({ id: "root", name: "Page", children: [
+    { id: "btn", name: "Frame 1", facts: box(120, 40), children: [text("bt", { fontSize: 14, textLength: 6 })] },
+    { id: "btnIcon", name: "Frame 2", facts: box(140, 40), children: [text("bi", { fontSize: 14, textLength: 6 }), { id: "ic", type: "VECTOR", name: "Vector", facts: { width: 16, height: 16 } }] },
+    { id: "wide", name: "Frame 3", facts: box(600, 40), children: [text("w", { fontSize: 14, textLength: 6 })] },
+    { id: "square", name: "Frame 4", facts: { width: 120, height: 40, filled: true }, children: [text("s", { fontSize: 14, textLength: 6 })] },
+    { id: "two", name: "Frame 5", facts: box(120, 40), children: [text("t1", { fontSize: 14, textLength: 6 }), text("t2", { fontSize: 14, textLength: 6 })] },
+    { id: "line", type: "LINE", name: "Line 1" },
+    { id: "thin", type: "RECTANGLE", name: "Rectangle 1", facts: { width: 300, height: 1 } },
+    { id: "box", type: "RECTANGLE", name: "Rectangle 2", facts: { width: 300, height: 100 } },
+    text("link", { fontSize: 14, textLength: 8, linked: true }),
+    text("sub", { fontSize: 20, textLength: 20, bold: true }),
+    text("plain", { fontSize: 20, textLength: 20 }),
+    text("small", { fontSize: 14, textLength: 20, bold: true }),
+  ] });
+  const got = ["btn", "btnIcon", "wide", "square", "two", "line", "thin", "box", "link", "sub", "plain", "small"].map((id) => r.tags.suggest(r.node(id)));
+  assert.deepEqual(got, ["button", "button", "div", "div", "div", "hr", "hr", "div", "a", "h4", "span", "span"]);
+});

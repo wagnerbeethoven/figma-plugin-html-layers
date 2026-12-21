@@ -7,6 +7,17 @@ export interface NodeFacts {
   textLength?: number;
   /** True for a shape with an image fill. */
   imageFill?: boolean;
+  /** Text only: semibold or heavier. */
+  bold?: boolean;
+  /** Text only: carries a hyperlink. */
+  linked?: boolean;
+  /** Boxes only (not text): size in pixels. */
+  width?: number;
+  height?: number;
+  /** Boxes only: has rounded corners, a visible stroke, a visible solid fill. */
+  rounded?: boolean;
+  bordered?: boolean;
+  filled?: boolean;
 }
 
 /** A user rule: a layer whose name contains `pattern` gets `tag`. */
@@ -51,6 +62,18 @@ const TABLE_TAGS = new Set(["table", "thead", "tbody", "tfoot"]);
 
 /** Keyword → tag, tried in order against the layer's words. */
 const NAME_RULES: ReadonlyArray<[RegExp, string]> = [
+  [/\b(list item|listitem|item de lista|item da lista|item de la lista)\b/, "li"],
+  [/\b(steps|passos|pasos|ordered|numbered|numerada|numerado)\b/, "ol"],
+  [/\b(list|lista)\b/, "ul"],
+  [/\b(breadcrumb|breadcrumbs|pagination|paginacao|paginacion|migalhas)\b/, "nav"],
+  [/\b(divider|separator|separador|divisor)\b/, "hr"],
+  [/\b(checkbox|radio|switch|toggle|slider)\b/, "input"],
+  [/\b(dropdown|select|combobox)\b/, "select"],
+  [/\b(accordion|details|acordeao|acordeon)\b/, "details"],
+  [/\b(quote|blockquote|testimonials?|citacao|cita|depoimentos?|testimonios?)\b/, "blockquote"],
+  [/\b(address|endereco|direccion)\b/, "address"],
+  [/\b(badge|chip|pill)\b/, "span"],
+  [/\bfigure\b/, "figure"],
   [/\b(button|btn|cta|botao|boton)\b/, "button"],
   [/\b(link|anchor|enlace)\b/, "a"],
   [/\b(navbar|nav bar|navigation|navegacao|navegacion|nav|menu)\b/, "nav"],
@@ -69,6 +92,7 @@ const NAME_RULES: ReadonlyArray<[RegExp, string]> = [
   [/\bvideo\b/, "video"],
   [/\b(image|img|photo|picture|thumbnail|avatar|cover|imagem|imagen|foto|miniatura|capa|portada)\b/, "img"],
   [/\b(icon|icone|icono)\b/, "svg"],
+  [/\b(hero|banner)\b/, "section"],
 ];
 
 /** For text layers the name usually mirrors the content, so only a layer named exactly like the role counts. */
@@ -121,8 +145,34 @@ export function createTagResolver(input: TagResolverInput): TagResolver {
     return first !== "" && children.every((child) => stripNumber(child) === first);
   }
 
+  /** The words a layer is matched by. A variant of a component set takes the set's name ("Size=L" says nothing). */
+  const labelOf = (node: TreeNode) => (node.parent && node.parent.type === "COMPONENT_SET" ? nameOf(node.parent) : nameOf(node));
+
+  /** A small rounded, filled or outlined box holding one short text and at most one icon. */
+  function looksLikeButton(node: TreeNode): boolean {
+    if (node.type !== "FRAME" && node.type !== "INSTANCE" && node.type !== "COMPONENT") return false;
+    const facts = input.facts(node);
+    if (!facts.rounded || !(facts.filled || facts.bordered)) return false;
+    const { width = 0, height = 0 } = facts;
+    if (width > 320 || height < 24 || height > 64) return false;
+    const children = node.children ?? [];
+    const texts = children.filter((child) => child.type === "TEXT");
+    const others = children.filter((child) => child.type !== "TEXT");
+    if (texts.length !== 1 || others.length > 1) return false;
+    const length = input.facts(texts[0]).textLength ?? 0;
+    if (length < 1 || length > 30) return false;
+    return others.every((child) => (input.facts(child).width ?? 0) <= 32);
+  }
+
+  function looksLikeDivider(node: TreeNode): boolean {
+    if (node.type === "LINE") return true;
+    if (node.type !== "RECTANGLE") return false;
+    const { width = 0, height = 0 } = input.facts(node);
+    return Math.min(width, height) > 0 && Math.min(width, height) <= 2 && Math.max(width, height) >= 8;
+  }
+
   function compute(node: TreeNode): string {
-    const name = words(nameOf(node));
+    const name = words(labelOf(node));
     const isText = node.type === "TEXT";
 
     const rule = rules.find((r) => name.includes(r.pattern));
@@ -134,9 +184,11 @@ export function createTagResolver(input: TagResolverInput): TagResolver {
       const exact = TEXT_NAMES[name];
       if (exact) return exact;
       if (parent && LIST_TAGS.has(parent)) return "li";
+      if (facts.linked) return "a";
       if (facts.fontSize !== undefined && (facts.textLength ?? 0) <= 80) {
         const heading = headingForFontSize(facts.fontSize);
         if (heading) return heading;
+        if (facts.bold && facts.fontSize >= 18 && (facts.textLength ?? 0) <= 60) return "h4";
       }
       return (facts.textLength ?? 0) > 80 ? "p" : "span";
     }
@@ -146,6 +198,8 @@ export function createTagResolver(input: TagResolverInput): TagResolver {
     if (/\bcell\b/.test(name) && parent === "tr") return "td";
     if (parent && LIST_TAGS.has(parent)) return "li";
     if (SHAPE_TYPES.has(node.type) && input.facts(node).imageFill) return "img";
+    if (looksLikeDivider(node)) return "hr";
+    if (looksLikeButton(node)) return "button";
     if (looksLikeList(node)) return "ul";
     return defaultTagFor(node.type);
   }

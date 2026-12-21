@@ -5,7 +5,7 @@ export interface TagGroup {
 }
 
 export const TAG_GROUPS: readonly TagGroup[] = [
-  { key: "structural", tags: ["div", "section", "article", "aside", "main", "header", "footer", "nav"] },
+  { key: "structural", tags: ["div", "section", "article", "aside", "main", "header", "footer", "nav", "hr"] },
   { key: "text", tags: ["p", "span", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "cite", "code", "pre", "kbd", "abbr", "strong", "em", "small", "mark", "del", "ins", "sub", "sup"] },
   { key: "list", tags: ["ul", "ol", "li", "dl", "dt", "dd"] },
   { key: "interactive", tags: ["a", "button", "form", "input", "label", "select", "textarea", "fieldset", "legend", "output"] },

@@ -13,10 +13,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The footer shows how many layers the rename would change ("15 to rename").
 - Tag suggestions also understand Portuguese and Spanish names (`Botão`, `Rodapé`, `Cabeçalho`, `Tarjeta`, `Formulário`, `Título`…), with or without accents.
 - "Send feedback or report a problem" link in About.
+- **Stronger offline suggestions** (no network, no AI): structure now finds buttons (a small rounded box with one short text and at most one icon), dividers (`LINE`, or a rectangle 2 px thin → `hr`), links (linked text → `a`) and bold subheadings (`h4`). A variant takes the name of its component set. New name keywords: lists and list items, steps (`ol`), breadcrumb and pagination (`nav`), divider, checkbox/radio/switch/slider (`input`), dropdown (`select`), accordion (`details`), quote and testimonial (`blockquote`), address, badge/chip (`span`), figure, hero/banner (`section`). `hr` joins the tag list.
 
 ### Internal
 
-- `shared/export.ts` (pure, tested); UI flow tests for export, footer count and list scrolling (56 tests).
+- `shared/export.ts` (pure, tested); UI flow tests for export, footer count and list scrolling (59 tests).
 
 ---
 

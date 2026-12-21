@@ -50,16 +50,41 @@ export function isRestorable(node: SceneNode): boolean {
 
 const IMAGE_SHAPES = new Set(["RECTANGLE", "ELLIPSE", "POLYGON", "STAR"]);
 
+const BOLD_STYLE = /bold|black|heavy/i;
+
+function isBold(node: TextNode): boolean {
+  const font = node.fontName;
+  return typeof font === "object" && font !== null && BOLD_STYLE.test(font.style);
+}
+
+function hasLink(node: TextNode): boolean {
+  if (!node.characters.length) return false;
+  try {
+    return !!node.getRangeHyperlink(0, node.characters.length);
+  } catch {
+    return false;
+  }
+}
+
+function hasVisible(paints: unknown, type?: string): boolean {
+  return Array.isArray(paints) && paints.some((paint) => paint.visible !== false && (!type || paint.type === type));
+}
+
 export function factsOf(tree: TreeNode): NodeFacts {
   const node = scene(tree);
   if (node.type === "TEXT") {
     const size = node.fontSize;
-    return { fontSize: typeof size === "number" ? size : undefined, textLength: node.characters.length };
+    return { fontSize: typeof size === "number" ? size : undefined, textLength: node.characters.length, bold: isBold(node), linked: hasLink(node) };
   }
-  if (IMAGE_SHAPES.has(node.type) && "fills" in node && Array.isArray(node.fills)) {
-    return { imageFill: node.fills.some((paint) => paint.type === "IMAGE" && paint.visible !== false) };
+  const facts: NodeFacts = {};
+  if (typeof node.width === "number") { facts.width = node.width; facts.height = node.height; }
+  if ("cornerRadius" in node) facts.rounded = typeof node.cornerRadius === "number" ? node.cornerRadius > 0 : node.cornerRadius !== undefined;
+  if ("strokes" in node) facts.bordered = hasVisible(node.strokes) && (typeof node.strokeWeight !== "number" || node.strokeWeight > 0);
+  if ("fills" in node) {
+    facts.filled = hasVisible(node.fills, "SOLID");
+    if (IMAGE_SHAPES.has(node.type)) facts.imageFill = hasVisible(node.fills, "IMAGE");
   }
-  return {};
+  return facts;
 }
 
 const HREF_SEARCH_LIMIT = 40;
