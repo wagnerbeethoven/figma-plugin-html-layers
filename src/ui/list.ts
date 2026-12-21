@@ -76,9 +76,16 @@ function issueTitle(layer: LayerInfo, locale: Locale): string {
   return layer.issues.map((code) => t(`issue.${code}` as MessageKey, locale)).join("\n");
 }
 
+/** "Auto · button: name contains “botao”": the tooltip that says why a tag was suggested. */
+export function reasonTitle(layer: LayerInfo, locale: Locale): string {
+  if (!layer.reason) return "";
+  const why = t(`reason.${layer.reason.code}` as MessageKey, locale, { d: layer.reason.detail ?? "" });
+  return t("reason.tip", locale, { tag: layer.defaultTag, why });
+}
+
 /** Everything a row shows; when this string is unchanged the row is left alone. */
 function signature(layer: LayerInfo, state: ListState): string {
-  return [layer.name, layer.preview, layer.storedTag, layer.defaultTag, layer.hasChildren, layer.issues.join(), state.checked.has(layer.id), state.collapsed.has(layer.id), state.locale].join("\u0001");
+  return [layer.name, layer.preview, layer.storedTag, layer.defaultTag, layer.reason?.code, layer.reason?.detail, layer.hasChildren, layer.issues.join(), state.checked.has(layer.id), state.collapsed.has(layer.id), state.locale].join("\u0001");
 }
 
 function rowHtml(layer: LayerInfo, state: ListState): string {
@@ -97,7 +104,7 @@ function rowHtml(layer: LayerInfo, state: ListState): string {
       ${chevron}
       <div class="layer-icon">${iconFor(layer.type)}</div>
       <div class="layer-name-cell"><span class="layer-name" title="${name} → ${escapeHtml(layer.preview)}">${name}</span>${issue}</div>
-      <select class="tag-select${layer.storedTag ? "" : " tag-auto"}" data-id="${id}" aria-label="${escapeHtml(t("aria.tagFor", locale, { name: layer.name }))}">${tagOptionsHtml(layer, locale)}</select>
+      <select class="tag-select${layer.storedTag ? "" : " tag-auto"}" data-id="${id}" title="${escapeHtml(reasonTitle(layer, locale))}" aria-label="${escapeHtml(t("aria.tagFor", locale, { name: layer.name }))}">${tagOptionsHtml(layer, locale)}</select>
       <div class="preview-path" title="${escapeHtml(layer.preview)}">${escapeHtml(layer.preview)}</div>
     </div>`;
 }

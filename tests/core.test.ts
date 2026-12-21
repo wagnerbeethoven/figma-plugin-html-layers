@@ -4,6 +4,7 @@ import { DEFAULT_OPTIONS, createPathBuilder, normalizeOptions, type RenameOption
 import { createTagResolver, headingForFontSize, normalizeRules, words, type NodeFacts } from "../src/shared/suggest";
 import { findIssues } from "../src/shared/lint";
 import { toHtml } from "../src/shared/export";
+import { createLearner, ruleStem, stemOf } from "../src/shared/learn";
 import { CONCEPTS, TEXT_ROLES, VOCABULARIES, normalizeText } from "../src/shared/vocabulary";
 import { TAG_GROUPS, defaultTagFor, isKnownTag } from "../src/shared/tags";
 import { MESSAGES, SUPPORTED_LOCALES, detectLocale, t, tn } from "../src/shared/i18n";
@@ -353,4 +354,55 @@ test("suggest: new concepts and a user rule written with accents", () => {
   assert.deepEqual(names.map((_, i) => r.tags.suggest(r.node(String(i)))), ["span", "form", "section", "time", "audio", "dialog"]);
   const accent = resolver({ id: "root", name: "Page", children: [{ id: "1", name: "Cabeçalho do site" }] }, [{ pattern: "Cabeçalho", tag: "nav" }]);
   assert.equal(accent.tags.suggest(accent.node("1")), "nav");
+});
+
+test("suggest: every suggestion says why", () => {
+  const text = (id: string, name: string, facts: NodeFacts) => ({ id, type: "TEXT", name, facts });
+  const r = resolver({ id: "root", name: "Page", children: [
+    { id: "a", name: "Botão principal" }, { id: "b", name: "Frame 9" }, { id: "c", name: "Tooltip" },
+    text("d", "Welcome", { fontSize: 48, textLength: 7 }), text("e", "Title", { fontSize: 14, textLength: 5 }), text("f", "x", { fontSize: 14, textLength: 200 }),
+    { id: "g", type: "LINE", name: "Line 1" },
+    { id: "h", name: "Frame 1", facts: { width: 100, height: 40, rounded: true, filled: true }, children: [text("h1", "Go", { fontSize: 14, textLength: 2 })] },
+  ] }, [{ pattern: "tooltip", tag: "span" }]);
+  const why = (id: string) => JSON.parse(JSON.stringify(r.tags.reasonOf(r.node(id))));
+  assert.deepEqual(why("a"), { code: "name", detail: "botao" });
+  assert.deepEqual(why("b"), { code: "type", detail: "frame" });
+  assert.deepEqual(why("c"), { code: "rule", detail: "tooltip" });
+  assert.deepEqual(why("d"), { code: "heading", detail: "48" });
+  assert.deepEqual(why("e"), { code: "textRole", detail: "title" });
+  assert.deepEqual(why("f"), { code: "longText" });
+  assert.deepEqual(why("g"), { code: "divider" });
+  assert.deepEqual(why("h"), { code: "buttonShape" });
+  assert.deepEqual(why("h1"), { code: "shortText" });
+});
+
+test("learn: stems ignore numbers, copies and Figma's default names", () => {
+  assert.equal(stemOf("Chip 3"), "chip");
+  assert.equal(stemOf("Status-Chip_12"), "status chip");
+  assert.equal(stemOf("Tag copy"), "tag");
+  assert.equal(ruleStem("Frame 12"), null);
+  assert.equal(ruleStem("Rectangle"), null);
+  assert.equal(ruleStem("A"), null);
+  assert.equal(ruleStem("Chip 2"), "chip");
+});
+
+test("learn: the same correction on two different layers proposes a rule, once per tag and unless dismissed or covered", () => {
+  let rules: Array<{ pattern: string; tag: string }> = [];
+  const learner = createLearner(() => rules);
+  assert.equal(learner.record("1", "Chip 1", "div", "button"), null);
+  assert.equal(learner.record("1", "Chip 1", "div", "button"), null, "the same layer twice is one vote");
+  assert.deepEqual(learner.record("2", "Chip 2", "div", "button"), { pattern: "chip", tag: "div", count: 2 });
+  assert.equal(learner.record("3", "Other 1", "div", "div"), null, "a tag equal to the suggestion is not a correction");
+  assert.equal(learner.record("4", "Pill 1", "auto", "span"), null, "Auto is not a correction");
+  assert.equal(learner.record("5", "Frame 1", "div", "button"), null);
+  assert.equal(learner.record("6", "Frame 2", "div", "button"), null, "default names never become rules");
+  learner.record("7", "Card 1", "section", "article");
+  learner.dismiss("card");
+  assert.equal(learner.record("8", "Card 2", "section", "article"), null, "dismissed for the session");
+  rules = [{ pattern: "badge", tag: "span" }];
+  learner.record("9", "Badge 1", "div", "span");
+  assert.equal(learner.record("10", "Badge 2", "div", "span"), null, "an existing rule already covers it");
+  learner.record("11", "Menu 1", "ul", "nav");
+  learner.record("11", "Menu 1", "ol", "nav");
+  assert.equal(learner.record("12", "Menu 2", "ul", "nav"), null, "a layer moved to another tag stops counting for the first");
 });

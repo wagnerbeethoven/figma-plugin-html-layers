@@ -17,9 +17,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **Name vocabulary in data, in six languages.** The keywords that map a layer name to a tag moved from regular expressions into `shared/vocabulary.ts` and one file per language in `shared/vocab/` (English, Portuguese, Spanish, French, German, Italian). Plurals match (`Buttons`, `Cards`), `ß` and accents are ignored, and a variant of a component set uses the set's name. New terms include search (`form`), date and time (`time`), podcast and audio (`audio`), toast and snackbar (`dialog`), tabs and pagination (`nav`), pricing, FAQ and carousel (`section`), gallery (`img`). Your own rules also ignore accents now.
 
+- **Why this tag?** Hover a tag dropdown to read the reason for the suggestion: "Auto · button: name contains “botao”", "text size 48 px", "small rounded box with one short text", "your rule: …".
+- **Rules from your corrections.** When you set the same kind of layer to the same tag on two different layers ("Chip 1", "Chip 2" → `div`), a strip offers to create the rule. "Not now" silences that pattern for the session. Default names (`Frame 3`, `Rectangle`…), names the plugin wrote and kinds a rule already covers are ignored.
+
 ### Internal
 
-- `shared/export.ts` (pure, tested); UI flow tests for export, footer count and list scrolling (62 tests); the vocabulary test checks that every term is normalized and none points to two concepts.
+- `shared/learn.ts` (pure, tested); `reasonOf` in the tag resolver; `reason` on each listed layer.
+- `shared/export.ts` (pure, tested); UI flow tests for export, footer count and list scrolling (68 tests); the vocabulary test checks that every term is normalized and none points to two concepts.
 
 ---
 

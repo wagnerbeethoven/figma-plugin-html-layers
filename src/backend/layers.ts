@@ -45,6 +45,7 @@ export function collectLayers(selection: readonly SceneNode[], options: RenameOp
     depth: depths[i],
     storedTag: storedTag(node),
     defaultTag: tags.suggest(toTree(node)),
+    reason: tags.reasonOf(toTree(node)),
     preview: pathOf(toTree(node)),
     restorable: isRestorable(node),
     hasChildren: "children" in node && node.children.length > 0 && !(options.skipInstances && node.type === "INSTANCE"),

@@ -80,7 +80,24 @@ export interface TagResolverInput {
   rules?: readonly NameRule[];
 }
 
+/** Why a tag was suggested: a code the UI turns into a sentence, plus the word or number it depends on. */
+export type ReasonCode =
+  | "rule" | "textRole" | "listParent" | "link" | "heading" | "bold" | "longText" | "shortText"
+  | "name" | "row" | "cell" | "imageFill" | "divider" | "buttonShape" | "similarItems" | "type";
+
+export interface SuggestionReason {
+  code: ReasonCode;
+  detail?: string;
+}
+
+interface Suggestion {
+  tag: string;
+  reason: SuggestionReason;
+}
+
 export interface TagResolver {
+  /** Why `suggest` chose its tag. */
+  reasonOf(node: TreeNode): SuggestionReason;
   /** What the plugin would pick without the user's choice. */
   suggest(node: TreeNode): string;
   /** The user's choice, else the suggestion. */
@@ -91,7 +108,7 @@ export function createTagResolver(input: TagResolverInput): TagResolver {
   const rules = input.rules ?? [];
   const nameOf = input.nameOf ?? ((node: TreeNode) => node.name);
   const stripNumber = (node: TreeNode) => words(nameOf(node)).replace(/\s*\d+$/, "");
-  const suggestions = new Map<string, string>();
+  const suggestions = new Map<string, Suggestion>();
   const effectives = new Map<string, string>();
 
   function parentTag(node: TreeNode): string | undefined {
@@ -134,44 +151,51 @@ export function createTagResolver(input: TagResolverInput): TagResolver {
     return Math.min(width, height) > 0 && Math.min(width, height) <= 2 && Math.max(width, height) >= 8;
   }
 
-  function compute(node: TreeNode): string {
+  function compute(node: TreeNode): Suggestion {
     const name = words(labelOf(node));
     const isText = node.type === "TEXT";
+    const pick = (tag: string, code: ReasonCode, detail?: string): Suggestion => ({ tag, reason: detail === undefined ? { code } : { code, detail } });
 
     const rule = rules.find((r) => name.includes(normalizeText(r.pattern)));
-    if (rule) return rule.tag;
+    if (rule) return pick(rule.tag, "rule", rule.pattern);
 
     const parent = parentTag(node);
     if (isText) {
       const facts = input.facts(node);
       const exact = TEXT_NAMES[name];
-      if (exact) return exact;
-      if (parent && LIST_TAGS.has(parent)) return "li";
-      if (facts.linked) return "a";
+      if (exact) return pick(exact, "textRole", name);
+      if (parent && LIST_TAGS.has(parent)) return pick("li", "listParent", parent);
+      if (facts.linked) return pick("a", "link");
       if (facts.fontSize !== undefined && (facts.textLength ?? 0) <= 80) {
         const heading = headingForFontSize(facts.fontSize);
-        if (heading) return heading;
-        if (facts.bold && facts.fontSize >= 18 && (facts.textLength ?? 0) <= 60) return "h4";
+        if (heading) return pick(heading, "heading", String(Math.round(facts.fontSize)));
+        if (facts.bold && facts.fontSize >= 18 && (facts.textLength ?? 0) <= 60) return pick("h4", "bold", String(Math.round(facts.fontSize)));
       }
-      return (facts.textLength ?? 0) > 80 ? "p" : "span";
+      return (facts.textLength ?? 0) > 80 ? pick("p", "longText") : pick("span", "shortText");
     }
 
-    for (const [pattern, tag] of NAME_RULES) if (pattern.test(name)) return tag;
-    if (/\brow\b/.test(name) && parent && TABLE_TAGS.has(parent)) return "tr";
-    if (/\bcell\b/.test(name) && parent === "tr") return "td";
-    if (parent && LIST_TAGS.has(parent)) return "li";
-    if (SHAPE_TYPES.has(node.type) && input.facts(node).imageFill) return "img";
-    if (looksLikeDivider(node)) return "hr";
-    if (looksLikeButton(node)) return "button";
-    if (looksLikeList(node)) return "ul";
-    return defaultTagFor(node.type);
+    for (const [pattern, tag] of NAME_RULES) {
+      const match = pattern.exec(name);
+      if (match) return pick(tag, "name", match[0]);
+    }
+    if (/\brow\b/.test(name) && parent && TABLE_TAGS.has(parent)) return pick("tr", "row");
+    if (/\bcell\b/.test(name) && parent === "tr") return pick("td", "cell");
+    if (parent && LIST_TAGS.has(parent)) return pick("li", "listParent", parent);
+    if (SHAPE_TYPES.has(node.type) && input.facts(node).imageFill) return pick("img", "imageFill");
+    if (looksLikeDivider(node)) return pick("hr", "divider");
+    if (looksLikeButton(node)) return pick("button", "buttonShape");
+    if (looksLikeList(node)) return pick("ul", "similarItems", String((node.children ?? []).length));
+    return pick(defaultTagFor(node.type), "type", node.type.toLowerCase().replace(/_/g, " "));
   }
 
-  function suggest(node: TreeNode): string {
-    let tag = suggestions.get(node.id);
-    if (tag === undefined) { tag = compute(node); suggestions.set(node.id, tag); }
-    return tag;
+  function suggestion(node: TreeNode): Suggestion {
+    let found = suggestions.get(node.id);
+    if (found === undefined) { found = compute(node); suggestions.set(node.id, found); }
+    return found;
   }
+
+  const suggest = (node: TreeNode) => suggestion(node).tag;
+  const reasonOf = (node: TreeNode) => suggestion(node).reason;
 
   function effective(node: TreeNode): string {
     let tag = effectives.get(node.id);
@@ -183,5 +207,5 @@ export function createTagResolver(input: TagResolverInput): TagResolver {
     return tag;
   }
 
-  return { suggest, effective };
+  return { suggest, effective, reasonOf };
 }

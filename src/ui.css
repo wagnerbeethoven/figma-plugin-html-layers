@@ -404,3 +404,10 @@ body {
   color: var(--figma-color-text); background: var(--figma-color-bg-secondary);
   border: 1px solid var(--figma-color-border); border-radius: 6px; padding: 8px; white-space: pre; overflow: auto;
 }
+
+.rule-hint {
+  display: flex; align-items: center; gap: 8px; padding: 6px 12px; font-size: 11px; line-height: 1.4;
+  background: var(--figma-color-bg-secondary); border-bottom: 1px solid var(--figma-color-border);
+}
+.rule-hint[hidden] { display: none; }
+.rule-hint-text { flex: 1; min-width: 0; color: var(--figma-color-text); }

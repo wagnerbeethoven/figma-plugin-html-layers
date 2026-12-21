@@ -249,3 +249,31 @@ test('scrolling the list renders the rows at the new position', () => {
   assert.equal(ui.rows().length, ids.length);
   assert.ok(!ids.includes(0));
 });
+
+test('the tag dropdown explains the suggestion', () => {
+  const ui = open([layer('1', 'Botão', { defaultTag: 'button', reason: { code: 'name', detail: 'botao' } })]);
+  assert.equal(ui.rows()[0].querySelector('.tag-select').getAttribute('title'), 'Auto · button: name contains “botao”');
+  ui.receive({ type: 'prefs', prefs: { locale: 'pt-BR' } });
+  assert.equal(ui.rows()[0].querySelector('.tag-select').getAttribute('title'), 'Auto · button: o nome contém “botao”');
+});
+
+test('correcting two layers of the same kind offers a rule; Create saves it, Not now hides it', () => {
+  const ui = open([
+    layer('1', 'Chip 1', { defaultTag: 'span' }), layer('2', 'Chip 2', { defaultTag: 'span' }), layer('3', 'Pill 1', { defaultTag: 'span' }), layer('4', 'Pill 2', { defaultTag: 'span' }),
+  ]);
+  const choose = (i, tag) => { const s = ui.rows()[i].querySelector('.tag-select'); s.value = tag; ui.fire(s, 'change'); };
+  choose(0, 'div');
+  assert.equal(ui.get('ruleHint').hidden, true);
+  choose(1, 'div');
+  assert.equal(ui.get('ruleHint').hidden, false);
+  assert.match(ui.get('ruleHintText').textContent, /“chip” to div on 2 layers/);
+  ui.fire(ui.get('btnHintCreate'), 'click');
+  assert.deepEqual(JSON.parse(JSON.stringify(ui.last('set-rules').rules)), [{ pattern: 'chip', tag: 'div' }]);
+  assert.equal(ui.get('ruleHint').hidden, true);
+  assert.match(ui.get('ruleList').textContent, /chip/);
+  choose(2, 'div'); choose(3, 'div');
+  assert.equal(ui.get('ruleHint').hidden, false);
+  ui.fire(ui.get('btnHintDismiss'), 'click');
+  assert.equal(ui.get('ruleHint').hidden, true);
+  assert.equal(ui.sent.filter(m => m.type === 'set-rules').length, 1);
+});

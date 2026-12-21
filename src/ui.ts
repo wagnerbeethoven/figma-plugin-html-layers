@@ -1,7 +1,8 @@
 import { LOCALE_LABELS, SUPPORTED_LOCALES, detectLocale, isLocale, t, tn, type Locale, type MessageKey } from "./shared/i18n";
 import { DEFAULT_OPTIONS, MAX_DEPTH_CHOICES, normalizeOptions, type RenameOptions } from "./shared/path";
 import type { HistoryEntry, LayerInfo, PluginMessage } from "./shared/protocol";
-import { normalizeRules, type NameRule } from "./shared/suggest";
+import { createLearner, type RuleProposal } from "./shared/learn";
+import { MAX_RULES, normalizeRules, type NameRule } from "./shared/suggest";
 import { initAbout, renderAbout } from "./ui/about";
 import { initExportDialog, initHistoryDialog, initRulesDialog, renderHistory, renderRules } from "./ui/dialogs";
 import { byId, isDialogOpen, makeOption, postToPlugin, showToast } from "./ui/dom";
@@ -24,6 +25,9 @@ const state: UiState = {
   rules: [],
   history: [],
 };
+
+const learner = createLearner(() => state.rules);
+let proposal: RuleProposal | null = null;
 
 const langSelect = byId<HTMLSelectElement>("langSelect");
 const listEl = byId("layerList");
@@ -74,6 +78,7 @@ function applyTranslations() {
 function setLocale(locale: Locale, persist: boolean) {
   state.locale = locale;
   applyTranslations();
+  renderHint();
   render();
   if (persist) postToPlugin({ type: "set-locale", locale });
 }
@@ -102,13 +107,45 @@ function syncOptionControls() {
   byId("depthItem").classList.toggle("disabled", opts.pathMode === "leaf");
 }
 
+function applyRules(rules: NameRule[]) {
+  state.rules = rules;
+  renderRules(rules, state.locale);
+  postToPlugin({ type: "set-rules", rules });
+}
+
+/** The "create a rule?" strip, shown when the same kind of layer keeps getting the same correction. */
+function renderHint() {
+  const hint = byId("ruleHint");
+  hint.hidden = !proposal;
+  if (proposal) byId("ruleHintText").textContent = t("hint.text", state.locale, { name: proposal.pattern, tag: proposal.tag, n: proposal.count });
+}
+
+byId("btnHintCreate").addEventListener("click", () => {
+  if (!proposal) return;
+  const { pattern, tag } = proposal;
+  applyRules(normalizeRules([...state.rules.filter((rule) => rule.pattern !== pattern), { pattern, tag }]).slice(0, MAX_RULES));
+  showToast(t("hint.created", state.locale, { name: pattern, tag }));
+  proposal = null;
+  renderHint();
+});
+byId("btnHintDismiss").addEventListener("click", () => {
+  if (proposal) learner.dismiss(proposal.pattern);
+  proposal = null;
+  renderHint();
+});
+
 function assignTags(ids: string[], tag: string) {
   if (!ids.length) return;
   const layerById = new Map(state.layers.map((layer) => [layer.id, layer]));
   for (const id of ids) {
     const layer = layerById.get(id);
-    if (layer) layer.storedTag = tag === "auto" ? null : tag; // optimistic; the plugin echoes the truth
+    if (!layer) continue;
+    // A layer carrying a name this plugin wrote says nothing about what its original name meant.
+    const found = layer.restorable ? null : learner.record(id, layer.name, tag, layer.defaultTag);
+    if (found) proposal = found;
+    layer.storedTag = tag === "auto" ? null : tag; // optimistic; the plugin echoes the truth
   }
+  renderHint();
   postToPlugin({ type: "set-tags", tags: ids.map((id) => ({ id, tag })) });
   render();
 }
@@ -191,11 +228,7 @@ langSelect.replaceChildren(...SUPPORTED_LOCALES.map((locale) => makeOption(LOCAL
 langSelect.addEventListener("change", () => { if (isLocale(langSelect.value)) setLocale(langSelect.value, true); });
 
 // ── Rules and history dialogs ─────────────────────────────────────────────────
-initRulesDialog(() => state.rules, (rules) => {
-  state.rules = rules;
-  renderRules(rules, state.locale);
-  postToPlugin({ type: "set-rules", rules });
-});
+initRulesDialog(() => state.rules, applyRules);
 initHistoryDialog();
 initExportDialog(() => scopeLayers(state), () => state.locale);
 

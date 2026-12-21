@@ -191,3 +191,10 @@ test('suggestions ignore names this plugin wrote, so renaming twice does not cha
   const after = JSON.parse(JSON.stringify(b.last('layers').layers.map(l => [l.id, l.defaultTag])));
   assert.deepEqual(after, before);
 });
+
+test('each listed layer carries the reason for its suggested tag', async () => {
+  const b = backend();
+  await b.send({ type: 'init' });
+  const reasons = JSON.parse(JSON.stringify(b.last('layers').layers.map(l => l.reason)));
+  assert.ok(reasons.length > 0 && reasons.every(r => typeof r.code === 'string'));
+});

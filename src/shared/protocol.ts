@@ -1,7 +1,7 @@
 import type { Locale } from "./i18n";
 import type { IssueCode } from "./lint";
 import type { RenameOptions } from "./path";
-import type { NameRule } from "./suggest";
+import type { NameRule, SuggestionReason } from "./suggest";
 
 /** Maximum layers listed at once; keeps the list and the rename responsive. */
 export const MAX_LAYERS = 2000;
@@ -14,6 +14,8 @@ export interface LayerInfo {
   /** Tag the user picked, or null when the layer uses its automatic tag. */
   storedTag: string | null;
   defaultTag: string;
+  /** Why `defaultTag` was suggested. */
+  reason: SuggestionReason;
   /** Name this layer would get from "Rename". */
   preview: string;
   /** True when the layer still carries the name HTMLayers gave it, so it can be restored. */
