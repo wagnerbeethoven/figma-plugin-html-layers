@@ -36,6 +36,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Same project layout as Selection to Variables: `src/backend`, `src/shared`, `src/ui`, esbuild bundle (`build.js`) with the UI script inlined into `dist/ui.html`, ESLint, `npm run check`, unit and backend tests, and GitHub templates.
 - The naming rules live in `src/shared/path.ts` with no Figma API, so they are unit tested.
 - `manifest.json` points to `dist/ui.html`, declares no permissions and no network access.
+- Styles live in `src/ui.css` and are inlined into `dist/ui.html` by the build; GitHub Actions runs `npm run check` and `npm run build` on every push and pull request.
 - `package-lock.json` is tracked; Community publication notes moved out of the repository.
 
 ---

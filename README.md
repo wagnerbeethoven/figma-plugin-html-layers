@@ -98,7 +98,8 @@ html-layers/
 ├── src/
 │   ├── code.ts          # Plugin backend entry (Figma sandbox)
 │   ├── ui.ts            # UI entry
-│   ├── ui.html          # UI template: styles + markup, script is inlined at build
+│   ├── ui.html          # UI template: markup; styles and script are inlined at build
+│   ├── ui.css           # UI styles
 │   ├── backend/         # nodes.ts (pluginData, node helpers), layers.ts (selection → list)
 │   ├── shared/          # path.ts (naming rules), tags.ts, i18n.ts, protocol.ts
 │   └── ui/              # list.ts, about.ts, icons.ts, dom.ts
