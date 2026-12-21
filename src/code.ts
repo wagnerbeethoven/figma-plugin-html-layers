@@ -8,7 +8,10 @@ import { DEFAULT_OPTIONS, createPathBuilder, normalizeOptions, type RenameOption
 import { MAX_HISTORY, type HistoryEntry, type PluginMessage, type Prefs, type UiMessage } from "./shared/protocol";
 import { normalizeRules, type NameRule } from "./shared/suggest";
 
-figma.showUI(__html__, { width: 560, height: 620, title: "HTMLayers", themeColors: true });
+const DEFAULT_SIZE = { width: 560, height: 620 };
+const MAXIMIZED_SIZE = { width: 920, height: 900 };
+
+figma.showUI(__html__, { ...DEFAULT_SIZE, title: "HTMLayers", themeColors: true });
 
 const PREFS_KEY = "ui-prefs";
 
@@ -32,6 +35,7 @@ function loadPrefs(): Promise<void> {
         const storedOpts = normalizeOptions(stored.opts);
         if (storedOpts) { prefs.opts = storedOpts; opts = storedOpts; }
         if (stored.onboarded === true) prefs.onboarded = true;
+        if (typeof stored.optionsOpen === "boolean") prefs.optionsOpen = stored.optionsOpen;
         if (stored.rules) { rules = normalizeRules(stored.rules); prefs.rules = rules; }
       }
     } catch {
@@ -140,6 +144,16 @@ async function handle(msg: UiMessage) {
       prefs.onboarded = true;
       void savePrefs();
       return;
+    case "set-options-open":
+      if (typeof msg.open !== "boolean") return;
+      prefs.optionsOpen = msg.open;
+      void savePrefs();
+      return;
+    case "resize-window": {
+      const size = msg.mode === "maximized" ? MAXIMIZED_SIZE : DEFAULT_SIZE;
+      figma.ui.resize(size.width, size.height);
+      return;
+    }
     case "set-locale":
       if (!isLocale(msg.locale)) return;
       prefs.locale = msg.locale;

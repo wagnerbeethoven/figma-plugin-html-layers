@@ -15,16 +15,20 @@
     </div>
     <div class="header-actions">
       <select class="lang-select" id="langSelect" data-i18n-aria-label="aria.language"></select>
-      <button class="btn-icon" id="btnRules" type="button" data-i18n="header.rules"></button>
-      <button class="btn-icon" id="btnExport" type="button" data-i18n="header.export"></button>
-      <button class="btn-icon" id="btnHistory" type="button" data-i18n="header.history"></button>
-      <button class="btn-icon" id="btnAbout" type="button">
-        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-          <circle cx="6" cy="6" r="5"/>
-          <path d="M6 5.5v3M6 3.5v.5"/>
-        </svg>
-        <span data-i18n="header.about"></span>
-      </button>
+      <button class="btn-icon" id="btnWindow" type="button"></button>
+      <div class="menu-wrap">
+        <button class="btn-icon" id="btnMenu" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="menuPopover">
+          <span data-i18n="header.menu"></span>
+          <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" class="chev"><path d="M2 3.5l3 3 3-3"/></svg>
+        </button>
+        <div class="menu-popover" id="menuPopover" role="menu" hidden>
+          <button class="menu-item" id="btnRules" type="button" role="menuitem" data-i18n="header.rules"></button>
+          <button class="menu-item" id="btnExport" type="button" role="menuitem" data-i18n="export.title"></button>
+          <button class="menu-item" id="btnHistory" type="button" role="menuitem" data-i18n="header.history"></button>
+          <div class="menu-sep" role="separator"></div>
+          <button class="menu-item" id="btnAbout" type="button" role="menuitem" data-i18n="header.about"></button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -43,7 +47,12 @@
     </div>
   </div>
 
-  <div class="toolbar">
+  <button class="options-toggle" id="btnOptions" type="button" aria-expanded="true" aria-controls="toolbarBody">
+    <span data-i18n="toolbar.title"></span>
+    <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" class="chev"><path d="M2 3.5l3 3 3-3"/></svg>
+  </button>
+
+  <div class="toolbar" id="toolbarBody">
     <div class="toolbar-row">
       <label class="toggle-label" id="lblOrigName">
         <input type="checkbox" id="optOriginalName">

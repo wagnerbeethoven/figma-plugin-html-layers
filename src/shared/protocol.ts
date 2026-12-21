@@ -48,6 +48,8 @@ export interface Prefs {
   rules?: NameRule[];
   /** True once the welcome strip was dismissed. */
   onboarded?: boolean;
+  /** Whether the options panel is open. */
+  optionsOpen?: boolean;
 }
 
 /** UI → plugin. */
@@ -57,6 +59,8 @@ export type UiMessage =
   | { type: "set-locale"; locale: Locale }
   | { type: "set-rules"; rules: NameRule[] }
   | { type: "set-onboarded" }
+  | { type: "set-options-open"; open: boolean }
+  | { type: "resize-window"; mode: "default" | "maximized" }
   | { type: "set-attrs"; id: string; attrs: Attrs }
   | { type: "set-tags"; tags: Array<{ id: string; tag: string }> }
   | { type: "rename"; ids: string[] }

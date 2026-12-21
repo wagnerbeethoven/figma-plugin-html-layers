@@ -27,11 +27,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **Welcome strip** on the first run: three steps (select, check the tags, rename) with "Got it" and "More help" (opens About). Dismissing it is remembered; About has "Show the welcome tips again".
 
+- **Maximize / Restore size** button in the header (560×620 ↔ 920×900), as in Selection to Variables. The Preview column grows with the window.
+- **Menu.** Rules, HTML skeleton, History and About moved into one "Menu" in the header; it closes on a choice, an outside click or Esc, and works with the arrow keys.
+- **Collapsible Options panel**, remembered between sessions.
+
 ### Internal
 
 - `shared/attributes.ts` (catalog, parsing and merging of annotation lines, name formatting; pure and tested), `backend/attrs.ts` (reads and writes annotations), `backend/resolution.ts`.
 - `shared/learn.ts` (pure, tested); `reasonOf` in the tag resolver; `reason` on each listed layer.
-- `shared/export.ts` (pure, tested); UI flow tests for export, footer count and list scrolling (85 tests); the vocabulary test checks that every term is normalized and none points to two concepts.
+- `shared/export.ts` (pure, tested); UI flow tests for export, footer count and list scrolling (91 tests); the vocabulary test checks that every term is normalized and none points to two concepts.
 
 ---
 

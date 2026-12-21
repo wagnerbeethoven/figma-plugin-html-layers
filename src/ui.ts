@@ -4,6 +4,7 @@ import type { HistoryEntry, LayerInfo, PluginMessage } from "./shared/protocol";
 import { createLearner, type RuleProposal } from "./shared/learn";
 import { MAX_RULES, normalizeRules, type NameRule } from "./shared/suggest";
 import { initAbout, renderAbout } from "./ui/about";
+import { initMenu, initOptionsToggle, initWindowToggle } from "./ui/menu";
 import { attributeSummary, initAttributesDialog, initLayerAttributesDialog } from "./ui/attributes";
 import { initExportDialog, initHistoryDialog, initRulesDialog, renderHistory, renderRules } from "./ui/dialogs";
 import { byId, isDialogOpen, makeOption, postToPlugin, showToast } from "./ui/dom";
@@ -79,6 +80,7 @@ function setLocale(locale: Locale, persist: boolean) {
   state.locale = locale;
   applyTranslations();
   renderHint();
+  renderWindowButton();
   syncOptionControls();
   render();
   if (persist) postToPlugin({ type: "set-locale", locale });
@@ -232,6 +234,11 @@ for (const control of [optSeparator, optPathMode, optMaxDepth, ...FLAG_CONTROLS.
 langSelect.replaceChildren(...SUPPORTED_LOCALES.map((locale) => makeOption(LOCALE_LABELS[locale], locale)));
 langSelect.addEventListener("change", () => { if (isLocale(langSelect.value)) setLocale(langSelect.value, true); });
 
+// ── Header: menu, window size, options panel ─────────────────────────────────
+initMenu();
+const renderWindowButton = initWindowToggle(() => state.locale);
+const setOptionsOpen = initOptionsToggle((open) => postToPlugin({ type: "set-options-open", open }));
+
 // ── Welcome strip ─────────────────────────────────────────────────────────────
 function dismissOnboarding() {
   byId("onboarding").hidden = true;
@@ -304,6 +311,7 @@ function handleMessage(msg: PluginMessage) {
   switch (msg.type) {
     case "prefs":
       byId("onboarding").hidden = !!msg.prefs?.onboarded;
+      if (typeof msg.prefs?.optionsOpen === "boolean") setOptionsOpen(msg.prefs.optionsOpen);
       if (msg.prefs?.rules) { state.rules = normalizeRules(msg.prefs.rules); renderRules(state.rules, state.locale); }
       if (msg.prefs && isLocale(msg.prefs.locale) && msg.prefs.locale !== state.locale) setLocale(msg.prefs.locale, false);
       return;

@@ -154,7 +154,7 @@ body {
 /* ─── List header ─── */
 .list-header {
   display: none;
-  grid-template-columns: 22px 1fr 96px 150px;
+  grid-template-columns: 22px minmax(120px, 1fr) 96px minmax(150px, 38%);
   align-items: center; gap: 6px; padding: 4px 12px;
   background: var(--figma-color-bg-secondary);
   border-bottom: 1px solid var(--figma-color-border);
@@ -178,7 +178,7 @@ body {
 /* ─── Layer row ─── */
 .layer-row {
   display: grid;
-  grid-template-columns: 22px auto 14px 14px 1fr 96px 150px;
+  grid-template-columns: 22px auto 14px 14px minmax(120px, 1fr) 96px minmax(150px, 38%);
   align-items: center; gap: 6px; padding: 0 12px;
   height: 28px; overflow: hidden; transition: background 80ms;
 }
@@ -206,7 +206,7 @@ body {
   font-size: 9px; color: var(--plugin-accent);
   background: var(--plugin-accent-subtle);
   padding: 2px 5px; border-radius: 3px;
-  width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  width: 100%; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   direction: ltr; text-align: left;
 }
 
@@ -447,3 +447,29 @@ body {
 .onboarding-body strong { display: block; font-size: 12px; margin-bottom: 2px; }
 .onboarding-body ol { margin: 0; padding-left: 18px; color: var(--figma-color-text-secondary); }
 .onboarding-actions { display: flex; flex-direction: column; gap: 4px; flex: none; }
+
+.menu-wrap { position: relative; }
+.btn-icon .chev { transition: transform 120ms; }
+.btn-icon[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.menu-popover {
+  position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 170px; padding: 4px;
+  background: var(--figma-color-bg); border: 1px solid var(--figma-color-border); border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18); display: flex; flex-direction: column;
+}
+.menu-popover[hidden] { display: none; }
+.menu-item {
+  text-align: left; padding: 6px 10px; border: none; border-radius: 5px; background: none;
+  font: inherit; font-size: 12px; color: var(--figma-color-text); cursor: pointer;
+}
+.menu-item:hover, .menu-item:focus-visible { background: var(--figma-color-bg-secondary); outline: none; }
+.menu-sep { height: 1px; margin: 4px 2px; background: var(--figma-color-border); }
+
+.options-toggle {
+  display: flex; align-items: center; justify-content: space-between; width: 100%; flex-shrink: 0;
+  padding: 5px 12px; border: none; border-bottom: 1px solid var(--figma-color-border);
+  background: var(--figma-color-bg); color: var(--figma-color-text-secondary); font: inherit; font-size: 11px; cursor: pointer;
+}
+.options-toggle:hover { background: var(--figma-color-bg-secondary); color: var(--figma-color-text); }
+.options-toggle .chev { transition: transform 120ms; }
+.options-toggle[aria-expanded="false"] .chev { transform: rotate(-90deg); }
+.toolbar[hidden] { display: none; }

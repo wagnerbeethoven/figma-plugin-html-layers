@@ -349,3 +349,56 @@ test('About can bring the welcome strip back after it was dismissed', () => {
   assert.equal(ui.get('onboarding').hidden, false);
   assert.ok(!ui.get('aboutOverlay').classList.contains('open'));
 });
+
+test('the header menu holds Rules, HTML, History and About, opens the dialog and closes itself', () => {
+  const ui = open();
+  const menu = ui.get('menuPopover');
+  assert.equal(menu.hidden, true);
+  assert.equal(ui.get('btnMenu').getAttribute('aria-expanded'), 'false');
+  ui.fire(ui.get('btnMenu'), 'click');
+  assert.equal(menu.hidden, false);
+  assert.equal(ui.get('btnMenu').getAttribute('aria-expanded'), 'true');
+  assert.deepEqual([...menu.querySelectorAll('[role=menuitem]')].map(b => b.id), ['btnRules', 'btnExport', 'btnHistory', 'btnAbout']);
+  ui.fire(ui.get('btnRules'), 'click');
+  assert.equal(menu.hidden, true);
+  assert.ok(ui.get('rulesOverlay').classList.contains('open'));
+});
+
+test('the menu closes on Esc and on a click outside, and Esc does not clear the selection behind it', () => {
+  const ui = open();
+  const box = ui.rows()[0].querySelector('.row-check'); box.checked = true; ui.fire(box, 'change');
+  ui.fire(ui.get('btnMenu'), 'click');
+  ui.key('Escape');
+  assert.equal(ui.get('menuPopover').hidden, true);
+  assert.ok(ui.get('bulkBar').classList.contains('visible'), 'the first Esc only closes the menu');
+  ui.fire(ui.get('btnMenu'), 'click');
+  ui.fire(ui.document.body, 'click');
+  assert.equal(ui.get('menuPopover').hidden, true);
+});
+
+test('Maximize asks the plugin for the big window and the button turns into Restore size', () => {
+  const ui = open();
+  assert.equal(ui.get('btnWindow').textContent, 'Maximize');
+  ui.fire(ui.get('btnWindow'), 'click');
+  assert.deepEqual(JSON.parse(JSON.stringify(ui.last('resize-window'))), { type: 'resize-window', mode: 'maximized' });
+  assert.equal(ui.get('btnWindow').textContent, 'Restore size');
+  ui.fire(ui.get('btnWindow'), 'click');
+  assert.equal(ui.last('resize-window').mode, 'default');
+  assert.equal(ui.get('btnWindow').textContent, 'Maximize');
+  ui.receive({ type: 'prefs', prefs: { locale: 'pt-BR' } });
+  assert.equal(ui.get('btnWindow').textContent, 'Maximizar');
+});
+
+test('the Options panel collapses, tells the plugin, and restores from the saved state', () => {
+  const ui = open();
+  assert.equal(ui.get('toolbarBody').hidden, false);
+  ui.fire(ui.get('btnOptions'), 'click');
+  assert.equal(ui.get('toolbarBody').hidden, true);
+  assert.equal(ui.get('btnOptions').getAttribute('aria-expanded'), 'false');
+  assert.deepEqual(JSON.parse(JSON.stringify(ui.last('set-options-open'))), { type: 'set-options-open', open: false });
+  const again = fixture();
+  again.receive({ type: 'prefs', prefs: { optionsOpen: false } });
+  assert.equal(again.get('toolbarBody').hidden, true);
+  again.receive({ type: 'prefs', prefs: { optionsOpen: true } });
+  assert.equal(again.get('toolbarBody').hidden, false);
+});

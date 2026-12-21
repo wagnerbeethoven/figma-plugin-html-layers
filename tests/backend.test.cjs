@@ -20,11 +20,12 @@ function backend() {
   const item2 = makeNode('4', 'FRAME', 'Card', nav);
   const nodes = { 1: header, 2: nav, 3: item1, 4: item2 };
   const messages = [];
+  const sizes = [];
   const store = {};
   const figma = {
     currentPage: { selection: [header] },
     showUI() {}, on() {}, closePlugin() {},
-    ui: { postMessage: m => messages.push(m) },
+    ui: { postMessage: m => messages.push(m), resize: (width, height) => sizes.push({ width, height }) },
     clientStorage: { getAsync: async k => store[k], setAsync: async (k, v) => { store[k] = v; } },
     getNodeByIdAsync: async id => nodes[id] ?? null,
   };
@@ -37,7 +38,7 @@ function backend() {
   }
   /** For messages that get no reply: let the async handler finish. */
   async function fire(message) { figma.ui.onmessage(message); await new Promise(r => setTimeout(r, 20)); }
-  return { nodes, header, nav, item1, item2, messages, store, send, fire, last };
+  return { sizes, nodes, header, nav, item1, item2, messages, store, send, fire, last };
 }
 
 test('init sends prefs and the selection tree', async () => {
@@ -253,4 +254,22 @@ test('the welcome strip is remembered: set-onboarded is saved and sent back with
   next.store['ui-prefs'] = { onboarded: true };
   await next.send({ type: 'init' });
   assert.equal(next.last('prefs').prefs.onboarded, true);
+});
+
+test('resize-window switches between the default and the maximized size', async () => {
+  const b = backend();
+  await b.fire({ type: 'resize-window', mode: 'maximized' });
+  await b.fire({ type: 'resize-window', mode: 'default' });
+  assert.deepEqual(b.sizes, [{ width: 920, height: 900 }, { width: 560, height: 620 }]);
+});
+
+test('the options panel state is remembered; a non-boolean is ignored', async () => {
+  const b = backend();
+  await b.fire({ type: 'set-options-open', open: false });
+  await b.fire({ type: 'set-options-open', open: 'no' });
+  assert.equal(b.store['ui-prefs'].optionsOpen, false);
+  const next = backend();
+  next.store['ui-prefs'] = { optionsOpen: false };
+  await next.send({ type: 'init' });
+  assert.equal(next.last('prefs').prefs.optionsOpen, false);
 });
