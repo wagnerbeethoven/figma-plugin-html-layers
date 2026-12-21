@@ -1,34 +1,54 @@
+import { findIssues } from "../shared/lint";
 import { createPathBuilder, type RenameOptions } from "../shared/path";
 import { MAX_LAYERS, type LayerInfo } from "../shared/protocol";
-import { defaultTagFor } from "../shared/tags";
-import { isRestorable, pathSources, storedTag, toTree } from "./nodes";
+import type { NameRule } from "../shared/suggest";
+import { createResolution, factsOf, isRestorable, storedTag, toTree } from "./nodes";
+
+/** True when the options say this layer and everything below it stays out of the list. */
+function isSkipped(node: SceneNode, options: RenameOptions): boolean {
+  return (options.skipHidden && !node.visible) || (options.skipLocked && node.locked);
+}
 
 /** Lists the selection depth-first (parents before children), up to MAX_LAYERS. */
-export function collectLayers(selection: readonly SceneNode[], options: RenameOptions): { layers: LayerInfo[]; truncated: boolean } {
-  const pathOf = createPathBuilder(options, pathSources);
-  const layers: LayerInfo[] = [];
+export function collectLayers(selection: readonly SceneNode[], options: RenameOptions, rules: readonly NameRule[]): { layers: LayerInfo[]; truncated: boolean } {
+  const { tags, sources } = createResolution(rules);
+  const pathOf = createPathBuilder(options, sources);
+  const listed: SceneNode[] = [];
+  const depths: number[] = [];
   let truncated = false;
 
   const stack: Array<{ node: SceneNode; depth: number }> = [];
   for (let i = selection.length - 1; i >= 0; i--) stack.push({ node: selection[i], depth: 0 });
 
   while (stack.length) {
-    if (layers.length >= MAX_LAYERS) { truncated = true; break; }
     const { node, depth } = stack.pop()!;
-    layers.push({
-      id: node.id,
-      name: node.name,
-      type: node.type,
-      depth,
-      storedTag: storedTag(node),
-      defaultTag: defaultTagFor(node.type),
-      preview: pathOf(toTree(node)),
-      restorable: isRestorable(node),
-    });
-    if ("children" in node) {
+    if (isSkipped(node, options)) continue;
+    if (listed.length >= MAX_LAYERS) { truncated = true; break; }
+    listed.push(node);
+    depths.push(depth);
+    if ("children" in node && !(options.skipInstances && node.type === "INSTANCE")) {
       const children = node.children;
       for (let i = children.length - 1; i >= 0; i--) stack.push({ node: children[i], depth: depth + 1 });
     }
   }
+
+  const issues = findIssues({
+    nodes: listed.map(toTree),
+    tagOf: tags.effective,
+    hasText: (node) => (factsOf(node).textLength ?? 0) > 0,
+  });
+
+  const layers = listed.map((node, i): LayerInfo => ({
+    id: node.id,
+    name: node.name,
+    type: node.type,
+    depth: depths[i],
+    storedTag: storedTag(node),
+    defaultTag: tags.suggest(toTree(node)),
+    preview: pathOf(toTree(node)),
+    restorable: isRestorable(node),
+    hasChildren: "children" in node && node.children.length > 0 && !(options.skipInstances && node.type === "INSTANCE"),
+    issues: issues.get(node.id) ?? [],
+  }));
   return { layers, truncated };
 }

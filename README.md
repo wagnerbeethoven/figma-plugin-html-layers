@@ -35,7 +35,14 @@ header > nav > ul > li · 1 > a [CTA Button]
 | **Sibling numbering** | Auto-adds `· 1`, `· 2`, `· 3` to repeated tags at the same level |
 | **Include original name** | Appends the original Figma layer name: `li [Card Item]` |
 | **Custom separator** | Choose ` > `, ` / `, ` → `, ` . `, ` _ `, ` — ` |
-| **Smart auto-detection** | TEXT → `span`, shapes → `svg`, everything else → `div` |
+| **Smart auto-detection** | From the layer type, its name (`Button`, `Nav`, `Hero image`…), text size (`h1`–`h3`), image fills and repeated items (`ul` / `li`) |
+| **Name rules** | "Name contains X → tag Y", saved between sessions |
+| **Warnings** | Several `h1`, skipped heading levels, `li` outside a list, cells outside rows, links and buttons without text |
+| **Levels** | Keep only the last 1–5 segments of the path |
+| **Attributes** | Optional `a(href=…)` and `img(alt=…)` |
+| **Skip options** | Instance contents, hidden and locked layers |
+| **Search and collapse** | Filter by name, tag or path; collapse any level |
+| **History** | Renames of this session, restorable one by one |
 | **Persistent tags** | Assignments saved per layer via `pluginData` — survive file reopens |
 | **Restore names** | Brings back the names from before the rename (only if you did not rename the layer since) |
 | **Live preview** | See the final name before renaming |
@@ -61,6 +68,10 @@ header > nav > ul > li · 1 > a [CTA Button]
 ### Batch assign
 
 Check multiple rows → bulk bar appears → pick a tag → **Apply to all**.
+
+### Keyboard
+
+`Enter` renames, `Ctrl/⌘ + A` selects the rows shown, `Esc` clears the selection (or the search when you are typing in it).
 
 ### Undo
 
@@ -100,10 +111,10 @@ html-layers/
 │   ├── ui.ts            # UI entry
 │   ├── ui.html          # UI template: markup; styles and script are inlined at build
 │   ├── ui.css           # UI styles
-│   ├── backend/         # nodes.ts (pluginData, node helpers), layers.ts (selection → list)
-│   ├── shared/          # path.ts (naming rules), tags.ts, i18n.ts, protocol.ts
-│   └── ui/              # list.ts, about.ts, icons.ts, dom.ts
-├── tests/               # core (naming, tags, i18n), backend (fake figma), ui (static checks)
+│   ├── backend/         # nodes.ts (pluginData, node facts), layers.ts (selection → list)
+│   ├── shared/          # path.ts (naming), suggest.ts (auto tags, rules), lint.ts (warnings), tags.ts, i18n.ts, protocol.ts
+│   └── ui/              # list.ts (windowed list), dialogs.ts (rules, history), about.ts, icons.ts, dom.ts
+├── tests/               # core (naming, suggestions, warnings, i18n), backend (fake figma), UI (static checks and happy-dom flows)
 ├── scripts/test.js      # test runner
 ├── build.js             # esbuild bundle + UI inlining
 ├── assets/img/          # icons (16, 32, 128 px) and Community thumbnail
@@ -118,7 +129,7 @@ html-layers/
 |---|---|
 | **Language** | TypeScript |
 | **Build** | esbuild — one bundle for the plugin, one inlined into `dist/ui.html` |
-| **UI** | Vanilla DOM, no framework, no runtime dependencies |
+| **UI** | Vanilla DOM, no framework, no runtime dependencies; windowed list |
 | **Plugin API** | Figma Plugin API v1, `dynamic-page` document access, no network access |
 | **Theming** | `themeColors` → `--figma-color-*` variables and the `figma-dark` class |
 | **i18n** | Typed message maps (EN, PT-BR, ES), `data-i18n` attributes, plural rules |

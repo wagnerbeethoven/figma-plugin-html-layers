@@ -12,7 +12,7 @@ function bundle(entry) {
 }
 
 test('every byId() in the UI code exists in ui.html', () => {
-  const source = ['src/ui.ts', 'src/ui/list.ts', 'src/ui/about.ts', 'src/ui/dom.ts'].map(f => fs.readFileSync(f, 'utf8')).join('\n');
+  const source = ['src/ui.ts', 'src/ui/list.ts', 'src/ui/about.ts', 'src/ui/dom.ts', 'src/ui/dialogs.ts'].map(f => fs.readFileSync(f, 'utf8')).join('\n');
   const used = new Set([...source.matchAll(/byId(?:<[^>]*>)?\(\s*["']([\w-]+)["']/g)].map(m => m[1]));
   assert.ok(used.size > 20);
   for (const id of used) assert.ok(html.includes(`id="${id}"`), `missing #${id}`);

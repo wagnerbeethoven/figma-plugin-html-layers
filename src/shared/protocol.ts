@@ -1,5 +1,7 @@
 import type { Locale } from "./i18n";
+import type { IssueCode } from "./lint";
 import type { RenameOptions } from "./path";
+import type { NameRule } from "./suggest";
 
 /** Maximum layers listed at once; keeps the list and the rename responsive. */
 export const MAX_LAYERS = 2000;
@@ -16,11 +18,25 @@ export interface LayerInfo {
   preview: string;
   /** True when the layer still carries the name HTMLayers gave it, so it can be restored. */
   restorable: boolean;
+  /** True when the layer has listed children, so the list can collapse it. */
+  hasChildren: boolean;
+  /** Semantic problems with this layer's tag in its place in the tree. */
+  issues: IssueCode[];
 }
+
+/** A rename made in this session, newest first. */
+export interface HistoryEntry {
+  id: string;
+  before: string;
+  after: string;
+}
+
+export const MAX_HISTORY = 200;
 
 export interface Prefs {
   locale?: Locale;
   opts?: RenameOptions;
+  rules?: NameRule[];
 }
 
 /** UI → plugin. */
@@ -28,6 +44,7 @@ export type UiMessage =
   | { type: "init" }
   | { type: "set-options"; opts: RenameOptions }
   | { type: "set-locale"; locale: Locale }
+  | { type: "set-rules"; rules: NameRule[] }
   | { type: "set-tags"; tags: Array<{ id: string; tag: string }> }
   | { type: "rename"; ids: string[] }
   | { type: "restore"; ids: string[] }
@@ -37,6 +54,7 @@ export type UiMessage =
 export type PluginMessage =
   | { type: "prefs"; prefs: Prefs }
   | { type: "layers"; layers: LayerInfo[]; opts: RenameOptions; truncated: boolean }
+  | { type: "history"; entries: HistoryEntry[] }
   | { type: "renamed"; count: number }
   | { type: "restored"; count: number }
   | { type: "failed"; reason: string };

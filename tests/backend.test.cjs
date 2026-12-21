@@ -6,7 +6,7 @@ const bundle = esbuild.buildSync({ entryPoints: ['src/code.ts'], bundle: true, w
 
 function makeNode(id, type, name, parent) {
   const data = {};
-  const node = { id, type, name, parent, removed: false,
+  const node = { id, type, name, parent, removed: false, visible: true, locked: false,
     getPluginData: k => data[k] ?? '', setPluginData: (k, v) => { data[k] = v; }, data };
   if (parent) { parent.children ??= []; parent.children.push(node); }
   return node;
@@ -44,17 +44,20 @@ test('init sends prefs and the selection tree', async () => {
   const b = backend();
   await b.send({ type: 'init' });
   const { layers } = b.last('layers');
-  assert.deepEqual(JSON.parse(JSON.stringify(layers.map(l => [l.id, l.depth, l.defaultTag]))), [['1', 0, 'div'], ['2', 1, 'div'], ['3', 2, 'div'], ['4', 2, 'div']]);
+  assert.deepEqual(JSON.parse(JSON.stringify(layers.map(l => [l.id, l.depth, l.defaultTag]))), [['1', 0, 'div'], ['2', 1, 'div'], ['3', 2, 'article'], ['4', 2, 'article']]);
   assert.ok(b.last('prefs'));
 });
 
-test('set-tags persists only non-default tags and ignores unknown ones', async () => {
+test('set-tags stores every pick, "auto" clears it, unknown tags are ignored', async () => {
   const b = backend();
   await b.send({ type: 'set-tags', tags: [{ id: '1', tag: 'header' }, { id: '2', tag: 'div' }, { id: '3', tag: 'not-a-tag' }] });
   assert.equal(b.header.getPluginData('html_tag'), 'header');
-  assert.equal(b.nav.getPluginData('html_tag'), '');
+  assert.equal(b.nav.getPluginData('html_tag'), 'div', 'an explicit pick survives even when it equals the suggestion');
   assert.equal(b.item1.getPluginData('html_tag'), '');
   assert.equal(b.last('layers').layers[0].storedTag, 'header');
+  await b.send({ type: 'set-tags', tags: [{ id: '1', tag: 'auto' }] });
+  assert.equal(b.header.getPluginData('html_tag'), '');
+  assert.equal(b.last('layers').layers[0].storedTag, null);
 });
 
 test('rename uses every tag, numbers siblings and never nests original names when run twice', async () => {
@@ -76,7 +79,7 @@ test('rename uses every tag, numbers siblings and never nests original names whe
 test('restore brings back the original names and clears the bookkeeping', async () => {
   const b = backend();
   await b.send({ type: 'rename', ids: ['1', '2', '3', '4'] });
-  assert.equal(b.item1.name, 'div > div > div');
+  assert.equal(b.item1.name, 'div > div > article');
   await b.send({ type: 'restore', ids: ['1', '2', '3', '4'] });
   assert.deepEqual([b.header.name, b.nav.name, b.item1.name, b.item2.name], ['Frame 1', 'Frame 2', 'Card', 'Card']);
   assert.equal(b.last('restored').count, 4);
@@ -109,4 +112,72 @@ test('preferences are saved and applied on the next init', async () => {
   assert.equal(b.store['ui-prefs'].locale, 'es');
   await b.send({ type: 'set-options', opts: { includeOriginalName: false, numberSiblings: true, separator: ' / ', pathMode: 'full' } });
   assert.equal(b.store['ui-prefs'].opts.separator, ' / ');
+});
+
+const opts = (extra = {}) => ({ includeOriginalName: false, numberSiblings: false, separator: ' > ', pathMode: 'full', maxDepth: 0, attributes: false, skipInstances: false, skipHidden: false, skipLocked: false, ...extra });
+
+test('name rules change the suggestion, a hand-picked tag still wins, rules are saved', async () => {
+  const b = backend();
+  await b.send({ type: 'set-rules', rules: [{ pattern: 'frame 2', tag: 'section' }, { pattern: 'bad', tag: 'nope' }] }, 'layers');
+  const nav = b.last('layers').layers.find(l => l.id === '2');
+  assert.equal(nav.defaultTag, 'section');
+  assert.equal(b.store['ui-prefs'].rules.length, 1);
+  await b.send({ type: 'set-tags', tags: [{ id: '2', tag: 'nav' }] });
+  const picked = b.last('layers').layers.find(l => l.id === '2');
+  assert.equal(picked.storedTag, 'nav');
+  assert.equal(picked.preview, 'div > nav');
+});
+
+test('layers carry semantic warnings and child flags', async () => {
+  const b = backend();
+  await b.send({ type: 'set-tags', tags: [{ id: '3', tag: 'li' }, { id: '4', tag: 'a' }] });
+  const layers = b.last('layers').layers;
+  assert.deepEqual(JSON.parse(JSON.stringify(layers.find(l => l.id === '3').issues)), ['li-outside-list']);
+  assert.deepEqual(JSON.parse(JSON.stringify(layers.find(l => l.id === '4').issues)), ['empty-interactive']);
+  assert.equal(layers.find(l => l.id === '1').hasChildren, true);
+  assert.equal(layers.find(l => l.id === '4').hasChildren, false);
+});
+
+test('skip options leave hidden, locked and instance contents out of the list', async () => {
+  const b = backend();
+  b.item1.visible = false;
+  b.item2.locked = true;
+  await b.send({ type: 'set-options', opts: opts({ skipHidden: true }) });
+  assert.deepEqual([...b.last('layers').layers.map(l => l.id)], ['1', '2', '4']);
+  await b.send({ type: 'set-options', opts: opts({ skipHidden: true, skipLocked: true }) });
+  assert.deepEqual([...b.last('layers').layers.map(l => l.id)], ['1', '2']);
+  b.nav.type = 'INSTANCE';
+  await b.send({ type: 'set-options', opts: opts({ skipInstances: true }) });
+  const layers = b.last('layers').layers;
+  assert.deepEqual([...layers.map(l => l.id)], ['1', '2']);
+  assert.equal(layers[1].hasChildren, false);
+});
+
+test('maxDepth shortens the name written by rename', async () => {
+  const b = backend();
+  await b.send({ type: 'set-tags', tags: [{ id: '1', tag: 'header' }, { id: '2', tag: 'nav' }, { id: '3', tag: 'a' }] });
+  await b.send({ type: 'set-options', opts: opts({ maxDepth: 2 }) });
+  await b.send({ type: 'rename', ids: ['3'] });
+  assert.equal(b.item1.name, 'nav > a');
+});
+
+test('history lists renames newest first and restoring one layer removes it', async () => {
+  const b = backend();
+  await b.send({ type: 'rename', ids: ['1'], }, 'history');
+  await b.send({ type: 'rename', ids: ['2'] }, 'history');
+  const entries = () => JSON.parse(JSON.stringify(b.last('history').entries));
+  assert.deepEqual(entries().map(e => [e.id, e.before]), [['2', 'Frame 2'], ['1', 'Frame 1']]);
+  await b.send({ type: 'restore', ids: ['2'] }, 'history');
+  assert.deepEqual(entries().map(e => e.id), ['1']);
+  assert.equal(b.nav.name, 'Frame 2');
+});
+
+test('options saved by version 1.1 load with defaults for the new settings', async () => {
+  const b = backend();
+  b.store['ui-prefs'] = { locale: 'pt-BR', opts: { includeOriginalName: true, numberSiblings: false, separator: ' / ', pathMode: 'full' } };
+  await b.send({ type: 'init' });
+  const loaded = b.last('layers').opts;
+  assert.equal(loaded.separator, ' / ');
+  assert.equal(loaded.maxDepth, 0);
+  assert.equal(loaded.skipHidden, false);
 });

@@ -20,7 +20,7 @@ export function isKnownTag(tag: unknown): tag is string {
   return typeof tag === "string" && KNOWN_TAGS.has(tag);
 }
 
-/** Tag used when the user has not picked one, based on the Figma node type. */
+/** Tag for a node type when nothing better is known (the suggester starts from this). */
 export function defaultTagFor(nodeType: string): string {
   switch (nodeType) {
     case "TEXT":

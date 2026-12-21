@@ -15,6 +15,8 @@
     </div>
     <div class="header-actions">
       <select class="lang-select" id="langSelect" data-i18n-aria-label="aria.language"></select>
+      <button class="btn-icon" id="btnRules" type="button" data-i18n="header.rules"></button>
+      <button class="btn-icon" id="btnHistory" type="button" data-i18n="header.history"></button>
       <button class="btn-icon" id="btnAbout" type="button">
         <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
           <circle cx="6" cy="6" r="5"/>
@@ -36,18 +38,23 @@
         <span data-i18n="toolbar.numberSiblings"></span>
         <span class="toggle-hint">li · 1, li · 2</span>
       </label>
+      <label class="toggle-label" id="lblAttributes">
+        <input type="checkbox" id="optAttributes">
+        <span data-i18n="toolbar.attributes"></span>
+        <span class="toggle-hint">a(href=…)</span>
+      </label>
     </div>
     <div class="toolbar-row">
       <div class="toolbar-item">
-        <label data-i18n="toolbar.pathMode"></label>
+        <label for="optPathMode" data-i18n="toolbar.pathMode"></label>
         <select class="toolbar-select" id="optPathMode">
           <option value="full"  data-i18n-opt="toolbar.modeFull"></option>
           <option value="leaf"  data-i18n-opt="toolbar.modeLeaf"></option>
         </select>
       </div>
-      <!-- [U5] separator dimmed when pathMode=leaf -->
+      <!-- separator and levels have no effect in item-only mode -->
       <div class="toolbar-item" id="separatorItem">
-        <label data-i18n="toolbar.separator"></label>
+        <label for="optSeparator" data-i18n="toolbar.separator"></label>
         <select class="toolbar-select" id="optSeparator">
           <option value=" > "> &gt; </option>
           <option value=" / "> / </option>
@@ -57,7 +64,29 @@
           <option value=" — "> — </option>
         </select>
       </div>
+      <div class="toolbar-item" id="depthItem">
+        <label for="optMaxDepth" data-i18n="toolbar.depth"></label>
+        <select class="toolbar-select" id="optMaxDepth" data-i18n-aria-label="aria.depth"></select>
+      </div>
     </div>
+    <div class="toolbar-row">
+      <label class="toggle-label" id="lblSkipInstances">
+        <input type="checkbox" id="optSkipInstances">
+        <span data-i18n="toolbar.skipInstances"></span>
+      </label>
+      <label class="toggle-label" id="lblSkipHidden">
+        <input type="checkbox" id="optSkipHidden">
+        <span data-i18n="toolbar.skipHidden"></span>
+      </label>
+      <label class="toggle-label" id="lblSkipLocked">
+        <input type="checkbox" id="optSkipLocked">
+        <span data-i18n="toolbar.skipLocked"></span>
+      </label>
+    </div>
+  </div>
+
+  <div class="search-row">
+    <input type="search" id="searchInput" data-i18n-placeholder="search.placeholder" data-i18n-aria-label="aria.search" autocomplete="off">
   </div>
 
   <div class="bulk-bar" id="bulkBar">
@@ -69,12 +98,12 @@
 
   <div class="list-header" id="listHeader">
     <input type="checkbox" id="checkAll" data-i18n-aria-label="aria.selectAll">
-    <span data-i18n="list.layer"></span>
+    <span data-i18n="list.arrow"></span>
     <span data-i18n="list.tag"></span>
     <span data-i18n="list.preview"></span>
   </div>
 
-  <div class="layer-list" id="layerList"></div>
+  <div class="layer-list" id="layerList"><div id="listSpacer"><div id="listWindow"></div></div><div id="emptyState"></div></div>
 
   <div class="footer">
     <span class="count-text" id="countBadge"></span>
@@ -84,6 +113,36 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <div class="modal-overlay" id="rulesOverlay" role="dialog" aria-modal="true" aria-labelledby="rulesTitle">
+    <div class="modal">
+      <div class="dlg-header">
+        <h2 id="rulesTitle" data-i18n="rules.title"></h2>
+        <button type="button" class="btn-close-text" id="btnCloseRules" data-i18n="about.close"></button>
+      </div>
+      <div class="dlg-body">
+        <p class="dlg-desc" data-i18n="rules.description"></p>
+        <form class="rule-form" id="ruleForm">
+          <input type="text" id="rulePattern" maxlength="60" data-i18n-placeholder="rules.pattern" data-i18n-aria-label="rules.pattern" autocomplete="off">
+          <select class="toolbar-select" id="ruleTag" data-i18n-aria-label="list.tag"></select>
+          <button type="submit" class="btn-sm btn-sm-primary" data-i18n="rules.add"></button>
+        </form>
+        <ul class="rule-list" id="ruleList"></ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="historyOverlay" role="dialog" aria-modal="true" aria-labelledby="historyTitle">
+    <div class="modal">
+      <div class="dlg-header">
+        <h2 id="historyTitle" data-i18n="history.title"></h2>
+        <button type="button" class="btn-close-text" id="btnCloseHistory" data-i18n="about.close"></button>
+      </div>
+      <div class="dlg-body">
+        <ul class="rule-list" id="historyList"></ul>
+      </div>
+    </div>
+  </div>
 
   <div class="modal-overlay" id="aboutOverlay" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
     <div class="modal">

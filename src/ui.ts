@@ -1,26 +1,54 @@
 import { LOCALE_LABELS, SUPPORTED_LOCALES, detectLocale, isLocale, t, tn, type Locale, type MessageKey } from "./shared/i18n";
-import { DEFAULT_OPTIONS, isValidOptions, type RenameOptions } from "./shared/path";
-import type { LayerInfo, PluginMessage } from "./shared/protocol";
-import { isKnownTag } from "./shared/tags";
+import { DEFAULT_OPTIONS, MAX_DEPTH_CHOICES, normalizeOptions, type RenameOptions } from "./shared/path";
+import type { HistoryEntry, LayerInfo, PluginMessage } from "./shared/protocol";
+import { normalizeRules, type NameRule } from "./shared/suggest";
 import { initAbout, renderAbout } from "./ui/about";
-import { byId, postToPlugin, showToast } from "./ui/dom";
-import { expandTagSelect, initBulkSelect, renderActions, renderCount, renderList, type ListState } from "./ui/list";
+import { initHistoryDialog, initRulesDialog, renderHistory, renderRules } from "./ui/dialogs";
+import { byId, isDialogOpen, makeOption, postToPlugin, showToast } from "./ui/dom";
+import { initTagSelects, renderActions, renderCount, renderList, scopeLayers, visibleLayers, type ListState } from "./ui/list";
 
-const state: ListState & { opts: RenameOptions } = {
+interface UiState extends ListState {
+  opts: RenameOptions;
+  rules: NameRule[];
+  history: HistoryEntry[];
+}
+
+const state: UiState = {
   layers: [],
   checked: new Set(),
+  collapsed: new Set(),
+  query: "",
   truncated: false,
   locale: detectLocale(navigator.language),
   opts: { ...DEFAULT_OPTIONS },
+  rules: [],
+  history: [],
 };
 
 const langSelect = byId<HTMLSelectElement>("langSelect");
-const optOriginalName = byId<HTMLInputElement>("optOriginalName");
-const optNumberSiblings = byId<HTMLInputElement>("optNumberSiblings");
+const listEl = byId("layerList");
+const searchInput = byId<HTMLInputElement>("searchInput");
+
+/** Checkbox options, by the control that edits them. */
+const FLAG_CONTROLS: ReadonlyArray<[keyof RenameOptions, string, string]> = [
+  ["includeOriginalName", "optOriginalName", "lblOrigName"],
+  ["numberSiblings", "optNumberSiblings", "lblNumSiblings"],
+  ["attributes", "optAttributes", "lblAttributes"],
+  ["skipInstances", "optSkipInstances", "lblSkipInstances"],
+  ["skipHidden", "optSkipHidden", "lblSkipHidden"],
+  ["skipLocked", "optSkipLocked", "lblSkipLocked"],
+];
 const optSeparator = byId<HTMLSelectElement>("optSeparator");
 const optPathMode = byId<HTMLSelectElement>("optPathMode");
+const optMaxDepth = byId<HTMLSelectElement>("optMaxDepth");
 
 // ── i18n ──────────────────────────────────────────────────────────────────────
+function fillDepthOptions() {
+  optMaxDepth.replaceChildren(...MAX_DEPTH_CHOICES.map((depth) =>
+    makeOption(depth === 0 ? t("toolbar.depthAll", state.locale) : t("toolbar.depthN", state.locale, { n: depth }), String(depth))));
+  optMaxDepth.value = String(state.opts.maxDepth);
+}
+
 function applyTranslations() {
   document.documentElement.lang = state.locale;
   document.querySelectorAll<HTMLElement>("[data-i18n]").forEach((el) => {
@@ -32,67 +60,60 @@ function applyTranslations() {
   document.querySelectorAll<HTMLElement>("[data-i18n-aria-label]").forEach((el) => {
     el.setAttribute("aria-label", t(el.dataset.i18nAriaLabel as MessageKey, state.locale));
   });
+  document.querySelectorAll<HTMLInputElement>("[data-i18n-placeholder]").forEach((el) => {
+    el.placeholder = t(el.dataset.i18nPlaceholder as MessageKey, state.locale);
+  });
   langSelect.value = state.locale;
+  fillDepthOptions();
   renderAbout(state.locale);
-  initBulkSelect(state.locale);
+  initTagSelects(state.locale);
+  renderRules(state.rules, state.locale);
+  renderHistory(state.history, state.locale);
 }
 
 function setLocale(locale: Locale, persist: boolean) {
   state.locale = locale;
   applyTranslations();
-  render(true);
+  render();
   if (persist) postToPlugin({ type: "set-locale", locale });
 }
 
 // ── Rendering ─────────────────────────────────────────────────────────────────
-function render(forceRebuild = false) {
-  renderList(state, forceRebuild);
+function render() {
+  renderList(state);
   renderCount(state);
   renderActions(state);
 }
 
 function syncOptionControls() {
   const { opts } = state;
-  optOriginalName.checked = opts.includeOriginalName;
-  optNumberSiblings.checked = opts.numberSiblings;
+  for (const [key, controlId, labelId] of FLAG_CONTROLS) {
+    byId<HTMLInputElement>(controlId).checked = opts[key] as boolean;
+    byId(labelId).classList.toggle("active", opts[key] as boolean);
+  }
   optPathMode.value = opts.pathMode;
-  // A separator saved from an older build may not be in the list.
+  // A separator saved by another build may not be in the list.
   if (!Array.from(optSeparator.options).some((option) => option.value === opts.separator)) {
-    optSeparator.add(new Option(opts.separator.trim() || opts.separator, opts.separator));
+    optSeparator.add(makeOption(opts.separator.trim() || opts.separator, opts.separator));
   }
   optSeparator.value = opts.separator;
-  byId("lblOrigName").classList.toggle("active", opts.includeOriginalName);
-  byId("lblNumSiblings").classList.toggle("active", opts.numberSiblings);
+  optMaxDepth.value = String(opts.maxDepth);
   byId("separatorItem").classList.toggle("disabled", opts.pathMode === "leaf");
-}
-
-/** Layers the next Rename/Restore applies to: the checked rows, or all of them. */
-function scopeIds(): string[] {
-  const scope = state.checked.size ? state.layers.filter((layer) => state.checked.has(layer.id)) : state.layers;
-  return scope.map((layer) => layer.id);
+  byId("depthItem").classList.toggle("disabled", opts.pathMode === "leaf");
 }
 
 function assignTags(ids: string[], tag: string) {
-  if (!isKnownTag(tag) || !ids.length) return;
+  if (!ids.length) return;
   const layerById = new Map(state.layers.map((layer) => [layer.id, layer]));
   for (const id of ids) {
     const layer = layerById.get(id);
-    if (layer) layer.storedTag = tag === layer.defaultTag ? null : tag; // optimistic; the plugin echoes the truth
+    if (layer) layer.storedTag = tag === "auto" ? null : tag; // optimistic; the plugin echoes the truth
   }
   postToPlugin({ type: "set-tags", tags: ids.map((id) => ({ id, tag })) });
   render();
 }
 
 // ── Layer list events ─────────────────────────────────────────────────────────
-const listEl = byId("layerList");
-
-for (const eventName of ["pointerdown", "focusin"] as const) {
-  listEl.addEventListener(eventName, (event) => {
-    const el = event.target as HTMLElement;
-    if (el instanceof HTMLSelectElement && el.classList.contains("tag-select")) expandTagSelect(el, state.layers, state.locale);
-  });
-}
-
 listEl.addEventListener("change", (event) => {
   const el = event.target as HTMLElement;
   const id = el.dataset.id;
@@ -102,13 +123,29 @@ listEl.addEventListener("change", (event) => {
   } else if (el instanceof HTMLInputElement && el.classList.contains("row-check")) {
     if (el.checked) state.checked.add(id); else state.checked.delete(id);
     el.closest(".layer-row")?.classList.toggle("checked", el.checked);
+    renderCount(state);
     renderActions(state);
   }
 });
 
+listEl.addEventListener("click", (event) => {
+  const toggle = (event.target as HTMLElement).closest<HTMLElement>("[data-toggle]");
+  if (!toggle?.dataset.toggle) return;
+  const id = toggle.dataset.toggle;
+  if (state.collapsed.has(id)) state.collapsed.delete(id); else state.collapsed.add(id);
+  render();
+});
+
+let scrollFrame = 0;
+listEl.addEventListener("scroll", () => {
+  if (scrollFrame) return;
+  scrollFrame = window.requestAnimationFrame(() => { scrollFrame = 0; renderList(state); });
+});
+
 byId<HTMLInputElement>("checkAll").addEventListener("change", (event) => {
-  if ((event.target as HTMLInputElement).checked) state.layers.forEach((layer) => state.checked.add(layer.id));
-  else state.checked.clear();
+  const rows = visibleLayers(state);
+  if ((event.target as HTMLInputElement).checked) rows.forEach((layer) => state.checked.add(layer.id));
+  else rows.forEach((layer) => state.checked.delete(layer.id));
   render();
 });
 
@@ -124,54 +161,106 @@ byId("btnDeselectAll").addEventListener("click", () => {
   render();
 });
 
+let searchTimer: number | undefined;
+searchInput.addEventListener("input", () => {
+  if (searchTimer !== undefined) window.clearTimeout(searchTimer);
+  searchTimer = window.setTimeout(() => {
+    searchTimer = undefined;
+    state.query = searchInput.value;
+    listEl.scrollTop = 0;
+    render();
+  }, 120);
+});
+
 // ── Options ───────────────────────────────────────────────────────────────────
 function onOptionChange() {
-  state.opts = {
-    includeOriginalName: optOriginalName.checked,
-    numberSiblings: optNumberSiblings.checked,
+  const next: Record<string, unknown> = {
     separator: optSeparator.value,
     pathMode: optPathMode.value === "leaf" ? "leaf" : "full",
+    maxDepth: Number(optMaxDepth.value) || 0,
   };
+  for (const [key, controlId] of FLAG_CONTROLS) next[key] = byId<HTMLInputElement>(controlId).checked;
+  state.opts = normalizeOptions(next) ?? state.opts;
   syncOptionControls();
   postToPlugin({ type: "set-options", opts: state.opts });
 }
 
-for (const control of [optOriginalName, optNumberSiblings, optSeparator, optPathMode]) control.addEventListener("change", onOptionChange);
+for (const control of [optSeparator, optPathMode, optMaxDepth, ...FLAG_CONTROLS.map(([, id]) => byId(id))]) control.addEventListener("change", onOptionChange);
 
-langSelect.replaceChildren(...SUPPORTED_LOCALES.map((locale) => new Option(LOCALE_LABELS[locale], locale)));
+langSelect.replaceChildren(...SUPPORTED_LOCALES.map((locale) => makeOption(LOCALE_LABELS[locale], locale)));
 langSelect.addEventListener("change", () => { if (isLocale(langSelect.value)) setLocale(langSelect.value, true); });
 
-// ── Footer ────────────────────────────────────────────────────────────────────
-byId("btnCancel").addEventListener("click", () => postToPlugin({ type: "close" }));
-
-byId<HTMLButtonElement>("btnRename").addEventListener("click", (event) => {
-  (event.currentTarget as HTMLButtonElement).disabled = true; // re-enabled when the plugin answers
-  postToPlugin({ type: "rename", ids: scopeIds() });
+// ── Rules and history dialogs ─────────────────────────────────────────────────
+initRulesDialog(() => state.rules, (rules) => {
+  state.rules = rules;
+  renderRules(rules, state.locale);
+  postToPlugin({ type: "set-rules", rules });
 });
+initHistoryDialog();
 
-byId<HTMLButtonElement>("btnRestore").addEventListener("click", () => {
-  postToPlugin({ type: "restore", ids: scopeIds() });
+// ── Footer ────────────────────────────────────────────────────────────────────
+const scopeIds = () => scopeLayers(state).map((layer) => layer.id);
+
+function rename() {
+  const button = byId<HTMLButtonElement>("btnRename");
+  if (button.disabled) return;
+  button.disabled = true; // re-enabled when the plugin answers
+  postToPlugin({ type: "rename", ids: scopeIds() });
+}
+
+byId("btnCancel").addEventListener("click", () => postToPlugin({ type: "close" }));
+byId("btnRename").addEventListener("click", rename);
+byId("btnRestore").addEventListener("click", () => postToPlugin({ type: "restore", ids: scopeIds() }));
+
+// ── Keyboard ──────────────────────────────────────────────────────────────────
+document.addEventListener("keydown", (event) => {
+  if (isDialogOpen()) return;
+  const target = event.target as HTMLElement;
+  const typing = target instanceof HTMLInputElement && target.type !== "checkbox" || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement;
+
+  if (event.key === "Escape") {
+    if (target === searchInput && searchInput.value) { searchInput.value = ""; state.query = ""; render(); }
+    else if (state.checked.size) { state.checked.clear(); render(); }
+    return;
+  }
+  if (typing) return;
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a") {
+    event.preventDefault();
+    visibleLayers(state).forEach((layer) => state.checked.add(layer.id));
+    render();
+  } else if (event.key === "Enter" && (target === document.body || listEl.contains(target)) && !(target instanceof HTMLButtonElement)) {
+    event.preventDefault();
+    rename();
+  }
 });
 
 // ── Plugin messages ───────────────────────────────────────────────────────────
 function isLayerList(value: unknown): value is LayerInfo[] {
   return Array.isArray(value) && value.every((layer) =>
     layer && typeof layer.id === "string" && typeof layer.name === "string" && typeof layer.type === "string" &&
-    typeof layer.depth === "number" && typeof layer.defaultTag === "string" && typeof layer.preview === "string");
+    typeof layer.depth === "number" && typeof layer.defaultTag === "string" && typeof layer.preview === "string" &&
+    Array.isArray(layer.issues));
 }
 
 function handleMessage(msg: PluginMessage) {
   switch (msg.type) {
     case "prefs":
+      if (msg.prefs?.rules) { state.rules = normalizeRules(msg.prefs.rules); renderRules(state.rules, state.locale); }
       if (msg.prefs && isLocale(msg.prefs.locale) && msg.prefs.locale !== state.locale) setLocale(msg.prefs.locale, false);
+      return;
+    case "history":
+      state.history = Array.isArray(msg.entries) ? msg.entries : [];
+      renderHistory(state.history, state.locale);
       return;
     case "layers": {
       if (!isLayerList(msg.layers)) return;
       state.layers = msg.layers;
       state.truncated = !!msg.truncated;
-      if (isValidOptions(msg.opts)) { state.opts = msg.opts; syncOptionControls(); }
+      const opts = normalizeOptions(msg.opts);
+      if (opts) { state.opts = opts; syncOptionControls(); }
       const ids = new Set(state.layers.map((layer) => layer.id));
       state.checked = new Set([...state.checked].filter((id) => ids.has(id)));
+      state.collapsed = new Set([...state.collapsed].filter((id) => ids.has(id)));
       render();
       return;
     }
@@ -199,5 +288,5 @@ window.addEventListener("message", (event) => {
 initAbout();
 syncOptionControls();
 applyTranslations();
-render(true);
+render();
 postToPlugin({ type: "init" });

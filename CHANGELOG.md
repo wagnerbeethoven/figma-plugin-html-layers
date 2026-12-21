@@ -5,6 +5,36 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.2.0] — 2026-12-21
+
+### Added
+
+- **Smarter automatic tags.** Besides the layer type, the plugin now reads the name (`PrimaryButton` → `button`, `Top Bar` → `header`, `icon/arrow` → `svg`, `Hero image` → `img`), the text size and length (`h1` to `h3`, long text `p`), image fills (`img`), and structure: three or more same-named sibling containers make a `ul` and their children `li`; rows and cells inside a `table`. A text layer is only matched by name when it is named exactly like the role (`Heading`, `Paragraph`, `Label`).
+- **Warnings for semantic and accessibility problems**, shown as a marker on the layer and a count in the footer: more than one `h1`, skipped heading levels, `li` outside `ul`/`ol`/`menu`, `dt`/`dd`, `tr`, `td`/`th`, `legend`, `figcaption` and `summary` outside their parents, and links or buttons without any text. They never block the rename.
+- **Name rules** (Rules): "a layer whose name contains X gets tag Y", saved between sessions. Rules win over the built-in suggestions; a tag picked by hand wins over both.
+- **Levels**: keep only the last 1 to 5 segments of the path (`nav > ul > li`).
+- **Attributes** (optional): `a(href=…)` from the text's hyperlink and `img(alt=…)` from the layer's own name.
+- **Skip options** for instance contents, hidden layers and locked layers.
+- **Search** by layer name, tag or path; **collapsible tree**. Rename and Restore cover the checked rows, else the search results, else every layer.
+- **History** of the session's renames, with a restore button per layer.
+- **Keyboard**: `Enter` renames, `Ctrl/Cmd+A` selects the rows shown, `Esc` clears the selection or the search.
+- Tag dropdowns have an explicit "Auto · tag" entry that clears your pick.
+
+### Changed
+
+- The list is windowed: only the rows near the viewport exist in the DOM, so 2000 layers scroll smoothly. Tag dropdowns are now complete on every row, which replaces the load-on-open workaround.
+- A tag you pick is always stored, even when it equals the current suggestion, so a later change to a layer name or to your rules never silently changes it.
+- The column header reads "Layer → new name" and every row's tooltip shows both names.
+- Settings saved by 1.1 load with defaults for the new options.
+
+### Internal
+
+- New pure modules `shared/suggest.ts` (tag resolver, rules) and `shared/lint.ts` (semantic checks), with tests; `backend/nodes.ts` reads the Figma facts they need.
+- UI flow tests run the real UI bundle in happy-dom (14 tests); 49 tests in total.
+- Dropdown options are built with `createElement` instead of `new Option`, so they work in any DOM.
+
+---
+
 ## [1.1.0] — 2026-12-20
 
 ### Added

@@ -1,0 +1,165 @@
+import type { TreeNode } from "./path";
+import { defaultTagFor, isKnownTag } from "./tags";
+
+/** What the suggester needs to know about a layer beyond its type and name. */
+export interface NodeFacts {
+  fontSize?: number;
+  textLength?: number;
+  /** True for a shape with an image fill. */
+  imageFill?: boolean;
+}
+
+/** A user rule: a layer whose name contains `pattern` gets `tag`. */
+export interface NameRule {
+  pattern: string;
+  tag: string;
+}
+
+export const MAX_RULES = 50;
+export const MAX_PATTERN_LENGTH = 60;
+
+export function normalizeRules(value: unknown): NameRule[] {
+  if (!Array.isArray(value)) return [];
+  const rules: NameRule[] = [];
+  for (const entry of value) {
+    if (!entry || typeof entry !== "object") continue;
+    const { pattern, tag } = entry as Record<string, unknown>;
+    if (typeof pattern !== "string" || !isKnownTag(tag)) continue;
+    const clean = pattern.trim().toLowerCase();
+    if (clean && clean.length <= MAX_PATTERN_LENGTH && !rules.some((rule) => rule.pattern === clean)) rules.push({ pattern: clean, tag });
+    if (rules.length >= MAX_RULES) break;
+  }
+  return rules;
+}
+
+/** "NavBar_main-v2" → "nav bar main v2": words the keyword rules can match. */
+export function words(name: string): string {
+  return name
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/[_\-./\\:]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+const CONTAINER_TYPES = new Set(["FRAME", "GROUP", "COMPONENT", "COMPONENT_SET", "INSTANCE", "SECTION"]);
+const SHAPE_TYPES = new Set(["RECTANGLE", "ELLIPSE", "POLYGON", "STAR"]);
+const LIST_TAGS = new Set(["ul", "ol", "menu"]);
+const TABLE_TAGS = new Set(["table", "thead", "tbody", "tfoot"]);
+
+/** Keyword → tag, tried in order against the layer's words. */
+const NAME_RULES: ReadonlyArray<[RegExp, string]> = [
+  [/\b(button|btn|cta)\b/, "button"],
+  [/\b(link|anchor)\b/, "a"],
+  [/\b(navbar|nav bar|navigation|nav|menu)\b/, "nav"],
+  [/\b(header|topbar|top bar|app bar|appbar)\b/, "header"],
+  [/\bfooter\b/, "footer"],
+  [/\b(sidebar|side bar|aside)\b/, "aside"],
+  [/\bmain\b/, "main"],
+  [/\bsection\b/, "section"],
+  [/\b(article|card|post)\b/, "article"],
+  [/\bform\b/, "form"],
+  [/\btextarea\b/, "textarea"],
+  [/\b(input|text field|textfield)\b/, "input"],
+  [/\blabel\b/, "label"],
+  [/\b(dialog|modal|popup)\b/, "dialog"],
+  [/\btable\b/, "table"],
+  [/\bvideo\b/, "video"],
+  [/\b(image|img|photo|picture|thumbnail|avatar|cover)\b/, "img"],
+  [/\bicon\b/, "svg"],
+];
+
+/** For text layers the name usually mirrors the content, so only a layer named exactly like the role counts. */
+const TEXT_NAMES: Record<string, string> = {
+  heading: "h2", headline: "h2", title: "h2", subtitle: "h3", paragraph: "p", body: "p", description: "p", label: "label", link: "a", caption: "small",
+};
+
+export function headingForFontSize(size: number): string | undefined {
+  if (size >= 40) return "h1";
+  if (size >= 32) return "h2";
+  if (size >= 24) return "h3";
+  return undefined;
+}
+
+export interface TagResolverInput {
+  /** Tag the user picked for a layer, if any. */
+  stored(node: TreeNode): string | null;
+  facts(node: TreeNode): NodeFacts;
+  rules?: readonly NameRule[];
+}
+
+export interface TagResolver {
+  /** What the plugin would pick without the user's choice. */
+  suggest(node: TreeNode): string;
+  /** The user's choice, else the suggestion. */
+  effective(node: TreeNode): string;
+}
+
+const stripNumber = (name: string) => words(name).replace(/\s*\d+$/, "");
+
+export function createTagResolver(input: TagResolverInput): TagResolver {
+  const rules = input.rules ?? [];
+  const suggestions = new Map<string, string>();
+  const effectives = new Map<string, string>();
+
+  function parentTag(node: TreeNode): string | undefined {
+    const parent = node.parent;
+    return parent && parent.type !== "PAGE" && parent.type !== "DOCUMENT" ? effective(parent) : undefined;
+  }
+
+  /** A frame whose children are three or more containers with the same name looks like a list. */
+  function looksLikeList(node: TreeNode): boolean {
+    const children = node.children ?? [];
+    if (children.length < 3 || !CONTAINER_TYPES.has(node.type)) return false;
+    if (!children.every((child) => CONTAINER_TYPES.has(child.type))) return false;
+    const first = stripNumber(children[0].name);
+    return first !== "" && children.every((child) => stripNumber(child.name) === first);
+  }
+
+  function compute(node: TreeNode): string {
+    const name = words(node.name);
+    const isText = node.type === "TEXT";
+
+    const rule = rules.find((r) => name.includes(r.pattern));
+    if (rule) return rule.tag;
+
+    const parent = parentTag(node);
+    if (isText) {
+      const facts = input.facts(node);
+      const exact = TEXT_NAMES[name];
+      if (exact) return exact;
+      if (parent && LIST_TAGS.has(parent)) return "li";
+      if (facts.fontSize !== undefined && (facts.textLength ?? 0) <= 80) {
+        const heading = headingForFontSize(facts.fontSize);
+        if (heading) return heading;
+      }
+      return (facts.textLength ?? 0) > 80 ? "p" : "span";
+    }
+
+    for (const [pattern, tag] of NAME_RULES) if (pattern.test(name)) return tag;
+    if (/\brow\b/.test(name) && parent && TABLE_TAGS.has(parent)) return "tr";
+    if (/\bcell\b/.test(name) && parent === "tr") return "td";
+    if (parent && LIST_TAGS.has(parent)) return "li";
+    if (SHAPE_TYPES.has(node.type) && input.facts(node).imageFill) return "img";
+    if (looksLikeList(node)) return "ul";
+    return defaultTagFor(node.type);
+  }
+
+  function suggest(node: TreeNode): string {
+    let tag = suggestions.get(node.id);
+    if (tag === undefined) { tag = compute(node); suggestions.set(node.id, tag); }
+    return tag;
+  }
+
+  function effective(node: TreeNode): string {
+    let tag = effectives.get(node.id);
+    if (tag === undefined) {
+      const stored = input.stored(node);
+      tag = stored && isKnownTag(stored) ? stored : suggest(node);
+      effectives.set(node.id, tag);
+    }
+    return tag;
+  }
+
+  return { suggest, effective };
+}

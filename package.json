@@ -1,6 +1,6 @@
 {
   "name": "html-layers",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "license": "MIT",
   "description": "Figma plugin that renames layers with semantic HTML tags and the full hierarchy path.",
@@ -17,6 +17,7 @@
     "@figma/plugin-typings": "^1.117.0",
     "esbuild": "^0.25.2",
     "eslint": "^9.39.5",
+    "happy-dom": "^21.0.4",
     "typescript": "^5.8.2",
     "typescript-eslint": "^8.76.0"
   }

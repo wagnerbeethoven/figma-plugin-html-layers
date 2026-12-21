@@ -7,6 +7,13 @@ export interface RenameOptions {
   numberSiblings: boolean;
   separator: string;
   pathMode: "full" | "leaf";
+  /** Segments kept from the end of the path; 0 keeps them all. */
+  maxDepth: number;
+  /** Add `a(href=…)` / `img(alt=…)` after the tag. */
+  attributes: boolean;
+  skipInstances: boolean;
+  skipHidden: boolean;
+  skipLocked: boolean;
 }
 
 export const DEFAULT_OPTIONS: RenameOptions = {
@@ -14,7 +21,14 @@ export const DEFAULT_OPTIONS: RenameOptions = {
   numberSiblings: false,
   separator: " > ",
   pathMode: "full",
+  maxDepth: 0,
+  attributes: false,
+  skipInstances: false,
+  skipHidden: false,
+  skipLocked: false,
 };
+
+export const MAX_DEPTH_CHOICES: readonly number[] = [0, 1, 2, 3, 4, 5];
 
 export const SEPARATORS: readonly string[] = [" > ", " / ", " → ", " . ", " _ ", " — "];
 
@@ -33,17 +47,32 @@ export interface PathSources {
   tagOf(node: TreeNode): string;
   /** Name to show in `[brackets]`: the layer's own name, never one this plugin wrote. */
   originalNameOf(node: TreeNode): string;
+  /** Text added right after the tag, such as `(href=/home)`. Only asked for when the option is on. */
+  attributesOf?(node: TreeNode, tag: string): string;
 }
 
-export function isValidOptions(value: unknown): value is RenameOptions {
-  if (!value || typeof value !== "object") return false;
+/**
+ * Accepts options from the UI or from storage. Settings added in later versions may be
+ * missing and take their default; anything malformed rejects the whole object.
+ */
+export function normalizeOptions(value: unknown): RenameOptions | null {
+  if (!value || typeof value !== "object") return null;
   const o = value as Record<string, unknown>;
-  return (
-    typeof o.includeOriginalName === "boolean" &&
-    typeof o.numberSiblings === "boolean" &&
-    typeof o.separator === "string" && o.separator.length > 0 && o.separator.length <= MAX_SEPARATOR_LENGTH &&
-    (o.pathMode === "full" || o.pathMode === "leaf")
-  );
+  if (typeof o.includeOriginalName !== "boolean" || typeof o.numberSiblings !== "boolean") return null;
+  if (typeof o.separator !== "string" || o.separator.length === 0 || o.separator.length > MAX_SEPARATOR_LENGTH) return null;
+  if (o.pathMode !== "full" && o.pathMode !== "leaf") return null;
+  const flag = (key: keyof RenameOptions): boolean | null => {
+    if (o[key] === undefined) return DEFAULT_OPTIONS[key] as boolean;
+    return typeof o[key] === "boolean" ? (o[key] as boolean) : null;
+  };
+  const attributes = flag("attributes"), skipInstances = flag("skipInstances"), skipHidden = flag("skipHidden"), skipLocked = flag("skipLocked");
+  if (attributes === null || skipInstances === null || skipHidden === null || skipLocked === null) return null;
+  const maxDepth = o.maxDepth === undefined ? 0 : o.maxDepth;
+  if (typeof maxDepth !== "number" || !Number.isInteger(maxDepth) || maxDepth < 0 || maxDepth > 20) return null;
+  return {
+    includeOriginalName: o.includeOriginalName, numberSiblings: o.numberSiblings, separator: o.separator, pathMode: o.pathMode,
+    maxDepth, attributes, skipInstances, skipHidden, skipLocked,
+  };
 }
 
 function isContainerRoot(node: TreeNode): boolean {
@@ -90,6 +119,7 @@ export function createPathBuilder(options: RenameOptions, sources: PathSources):
     if (cached !== undefined) return cached;
     const tag = tagOf(node);
     let part = tag;
+    if (options.attributes && sources.attributesOf) part += sources.attributesOf(node, tag);
     const parent = node.parent;
     if (options.numberSiblings && parent && !isContainerRoot(parent)) {
       const place = position(node, parent);
@@ -104,7 +134,12 @@ export function createPathBuilder(options: RenameOptions, sources: PathSources):
   }
 
   function path(node: TreeNode): string {
-    if (options.pathMode === "leaf") return segment(node);
+    if (options.pathMode === "leaf" || options.maxDepth === 1) return segment(node);
+    if (options.maxDepth > 1) {
+      const parts = [segment(node)];
+      for (let cur = node.parent; cur && !isContainerRoot(cur) && parts.length < options.maxDepth; cur = cur.parent) parts.unshift(segment(cur));
+      return parts.join(options.separator);
+    }
     const cached = paths.get(node.id);
     if (cached !== undefined) return cached;
     const parent = node.parent;

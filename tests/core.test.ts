@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_OPTIONS, createPathBuilder, isValidOptions, type RenameOptions, type TreeNode } from "../src/shared/path";
+import { DEFAULT_OPTIONS, createPathBuilder, normalizeOptions, type RenameOptions, type TreeNode } from "../src/shared/path";
+import { createTagResolver, headingForFontSize, normalizeRules, words, type NodeFacts } from "../src/shared/suggest";
+import { findIssues } from "../src/shared/lint";
 import { TAG_GROUPS, defaultTagFor, isKnownTag } from "../src/shared/tags";
 import { MESSAGES, SUPPORTED_LOCALES, detectLocale, t, tn } from "../src/shared/i18n";
 
@@ -67,13 +69,38 @@ test("original name is appended unless it equals the tag", () => {
   assert.equal(out.nav, "header [Frame 1] / nav");
 });
 
-test("option validation rejects malformed input", () => {
-  assert.ok(isValidOptions(DEFAULT_OPTIONS));
-  assert.ok(!isValidOptions(null));
-  assert.ok(!isValidOptions({ ...DEFAULT_OPTIONS, separator: "" }));
-  assert.ok(!isValidOptions({ ...DEFAULT_OPTIONS, separator: "x".repeat(11) }));
-  assert.ok(!isValidOptions({ ...DEFAULT_OPTIONS, pathMode: "other" }));
-  assert.ok(!isValidOptions({ ...DEFAULT_OPTIONS, numberSiblings: "yes" }));
+test("option validation rejects malformed input and fills settings added later", () => {
+  assert.deepEqual(normalizeOptions(DEFAULT_OPTIONS), DEFAULT_OPTIONS);
+  assert.equal(normalizeOptions(null), null);
+  assert.equal(normalizeOptions({ ...DEFAULT_OPTIONS, separator: "" }), null);
+  assert.equal(normalizeOptions({ ...DEFAULT_OPTIONS, separator: "x".repeat(11) }), null);
+  assert.equal(normalizeOptions({ ...DEFAULT_OPTIONS, pathMode: "other" }), null);
+  assert.equal(normalizeOptions({ ...DEFAULT_OPTIONS, numberSiblings: "yes" }), null);
+  assert.equal(normalizeOptions({ ...DEFAULT_OPTIONS, maxDepth: -1 }), null);
+  assert.equal(normalizeOptions({ ...DEFAULT_OPTIONS, maxDepth: 1.5 }), null);
+  assert.equal(normalizeOptions({ ...DEFAULT_OPTIONS, skipHidden: "no" }), null);
+  const v1_1 = { includeOriginalName: true, numberSiblings: false, separator: " / ", pathMode: "leaf" };
+  assert.deepEqual(normalizeOptions(v1_1), { ...DEFAULT_OPTIONS, ...v1_1 });
+});
+
+test("maxDepth keeps only the last segments of the path", () => {
+  const { a } = tree();
+  assert.equal(names({ maxDepth: 1 }, { a }).a, "a");
+  assert.equal(names({ maxDepth: 2 }, { a }).a, "li > a");
+  assert.equal(names({ maxDepth: 3 }, { a }).a, "ul > li > a");
+  assert.equal(names({ maxDepth: 9 }, { a }).a, "header > nav > ul > li > a");
+  assert.equal(names({ maxDepth: 0 }, { a }).a, "header > nav > ul > li > a");
+});
+
+test("attributes are added after the tag, before numbering", () => {
+  const { li1, li2 } = tree();
+  const build = createPathBuilder({ ...DEFAULT_OPTIONS, numberSiblings: true, attributes: true, pathMode: "leaf" }, {
+    tagOf: (n) => (n as { tag?: string }).tag ?? "div",
+    originalNameOf: (n) => n.name,
+    attributesOf: (n, tag) => (tag === "li" && n.id === "4" ? "(x=1)" : ""),
+  });
+  assert.equal(build(li1), "li(x=1) · 1");
+  assert.equal(build(li2), "li · 2");
 });
 
 test("tags: known list has no duplicates and defaults map node types", () => {
@@ -104,4 +131,114 @@ test("i18n: locale detection and plurals", () => {
   assert.equal(tn("footer.count", 1, "en"), "1 layer");
   assert.equal(tn("footer.count", 3, "en"), "3 layers");
   assert.equal(t("about.whatsNew", "en", { version: "1.1.0" }), "What's new in v1.1.0");
+});
+
+// ── Tag suggestions ──────────────────────────────────────────────────────────
+interface Spec { id: string; type?: string; name: string; children?: Spec[]; facts?: NodeFacts; stored?: string }
+
+function build(spec: Spec, parent: TreeNode | null, out: Map<string, TreeNode & { spec: Spec }>): TreeNode {
+  const node = { id: spec.id, type: spec.type ?? "FRAME", name: spec.name, parent, children: [] as TreeNode[], spec } as TreeNode & { spec: Spec };
+  out.set(spec.id, node);
+  for (const child of spec.children ?? []) node.children = [...node.children!, build(child, node, out)];
+  return node;
+}
+
+function resolver(spec: Spec, rules: Array<{ pattern: string; tag: string }> = []) {
+  const nodes = new Map<string, TreeNode & { spec: Spec }>();
+  const page: TreeNode = { id: "0:0", type: "PAGE", name: "Page", parent: null, children: [] };
+  build(spec, page, nodes);
+  const tags = createTagResolver({
+    stored: (n) => nodes.get(n.id)?.spec.stored ?? null,
+    facts: (n) => nodes.get(n.id)?.spec.facts ?? {},
+    rules,
+  });
+  return { tags, node: (id: string) => nodes.get(id)! };
+}
+
+test("suggest: names map to tags, words are split from camelCase and separators", () => {
+  assert.equal(words("NavBar_main-v2"), "nav bar main v2");
+  const r = resolver({ id: "root", name: "Page layout", children: [
+    { id: "1", name: "PrimaryButton" }, { id: "2", name: "Top Bar" }, { id: "3", name: "Footer" },
+    { id: "4", name: "icon/arrow" }, { id: "5", name: "Hero image" }, { id: "6", name: "Frame 12" },
+  ] });
+  const got = ["1", "2", "3", "4", "5", "6"].map((id) => r.tags.suggest(r.node(id)));
+  assert.deepEqual(got, ["button", "header", "footer", "svg", "img", "div"]);
+});
+
+test("suggest: text uses size and length, and only an exact role name", () => {
+  const text = (id: string, name: string, facts: NodeFacts) => ({ id, type: "TEXT", name, facts });
+  const r = resolver({ id: "root", name: "Card x", children: [
+    text("1", "Welcome back", { fontSize: 48, textLength: 12 }),
+    text("2", "Section title", { fontSize: 32, textLength: 13 }),
+    text("3", "Sub", { fontSize: 24, textLength: 3 }),
+    text("4", "Small text", { fontSize: 14, textLength: 10 }),
+    text("5", "Long", { fontSize: 48, textLength: 200 }),
+    text("6", "Button text", { fontSize: 14, textLength: 6 }),
+    text("7", "Heading", { fontSize: 14, textLength: 6 }),
+  ] });
+  assert.deepEqual(["1", "2", "3", "4", "5", "6", "7"].map((id) => r.tags.suggest(r.node(id))), ["h1", "h2", "h3", "span", "p", "span", "h2"]);
+  assert.equal(headingForFontSize(23), undefined);
+});
+
+test("suggest: repeated children make a list and their children list items", () => {
+  const item = (n: number) => ({ id: `i${n}`, name: `Item ${n}`, children: [{ id: `t${n}`, type: "TEXT", name: "Label", facts: { fontSize: 14, textLength: 4 } }] });
+  const r = resolver({ id: "list", name: "Items", children: [item(1), item(2), item(3)] });
+  assert.equal(r.tags.suggest(r.node("list")), "ul");
+  assert.equal(r.tags.suggest(r.node("i1")), "li");
+  const two = resolver({ id: "list", name: "Items", children: [item(1), item(2)] });
+  assert.equal(two.tags.suggest(two.node("list")), "div");
+  const mixed = resolver({ id: "list", name: "Items", children: [item(1), item(2), { id: "x", name: "Other" }] });
+  assert.equal(mixed.tags.suggest(mixed.node("list")), "div");
+});
+
+test("suggest: a user's tag changes what the children suggest; user rules win over keywords", () => {
+  const r = resolver({ id: "p", name: "Frame", stored: "ol", children: [{ id: "c", name: "Frame" }] });
+  assert.equal(r.tags.effective(r.node("c")), "li");
+  const rules = normalizeRules([{ pattern: "  Card ", tag: "section" }, { pattern: "card", tag: "aside" }, { pattern: "x", tag: "nope" }]);
+  assert.deepEqual(rules, [{ pattern: "card", tag: "section" }]);
+  const ruled = resolver({ id: "c", name: "Pricing Card" }, rules);
+  assert.equal(ruled.tags.suggest(ruled.node("c")), "section");
+});
+
+test("suggest: shapes with an image fill are images; table rows and cells need a table parent", () => {
+  const r = resolver({ id: "t", name: "Prices table", children: [
+    { id: "r", name: "Row", children: [{ id: "c", name: "Cell" }] },
+    { id: "pic", type: "RECTANGLE", name: "Rectangle 1", facts: { imageFill: true } },
+  ] });
+  assert.deepEqual(["t", "r", "c", "pic"].map((id) => r.tags.suggest(r.node(id))), ["table", "tr", "td", "img"]);
+});
+
+// ── Semantic checks ──────────────────────────────────────────────────────────
+function lint(spec: Spec) {
+  const r = resolver(spec);
+  const nodes: TreeNode[] = [];
+  const walk = (n: TreeNode) => { nodes.push(n); n.children?.forEach(walk); };
+  walk(r.node(spec.id));
+  const found = findIssues({ nodes, tagOf: r.tags.effective, hasText: (n) => (r.node(n.id).spec.facts?.textLength ?? 0) > 0 });
+  return Object.fromEntries([...found].map(([id, codes]) => [id, codes]));
+}
+
+test("lint: headings, lists and tables", () => {
+  const out = lint({ id: "root", name: "Page", children: [
+    { id: "a", name: "alpha", stored: "h1" }, { id: "b", name: "beta", stored: "h1" },
+    { id: "c", name: "gamma", stored: "h4" },
+    { id: "li", name: "delta", stored: "li" },
+    { id: "ul", name: "epsilon", stored: "ul", children: [{ id: "ok", name: "zeta", stored: "li" }] },
+    { id: "td", name: "eta", stored: "td" },
+  ] });
+  assert.deepEqual(out.a, ["multiple-h1"]);
+  assert.deepEqual(out.b, ["multiple-h1"]);
+  assert.deepEqual(out.c, ["heading-skip"]);
+  assert.deepEqual(out.li, ["li-outside-list"]);
+  assert.equal(out.ok, undefined);
+  assert.deepEqual(out.td, ["cell-outside-row"]);
+});
+
+test("lint: links and buttons need text below them", () => {
+  const out = lint({ id: "root", name: "Page", children: [
+    { id: "empty", name: "x", stored: "a" },
+    { id: "full", name: "x", stored: "button", children: [{ id: "t", type: "TEXT", name: "Go", facts: { textLength: 2 } }] },
+  ] });
+  assert.deepEqual(out.empty, ["empty-interactive"]);
+  assert.equal(out.full, undefined);
 });

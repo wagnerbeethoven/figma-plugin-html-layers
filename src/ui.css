@@ -8,6 +8,8 @@
   --plugin-accent-fg:     #ffffff;
   --plugin-success:       #1a7f5a;
   --plugin-danger:        #f24822;
+  --plugin-warning:       #f5a524;
+  --plugin-warning-text:  #8a5a00;
 }
 
 html.figma-dark {
@@ -16,6 +18,7 @@ html.figma-dark {
   --plugin-accent-subtle: rgba(163, 147, 255, 0.16);
   --plugin-accent-line:   rgba(163, 147, 255, 0.3);
   --plugin-accent-fg:     #1a1a1a;
+  --plugin-warning-text:  #f5c26b;
 }
 
 body {
@@ -80,7 +83,7 @@ body {
   background: var(--figma-color-bg-secondary);
 }
 .toolbar-row {
-  display: flex; align-items: center;
+  display: flex; flex-wrap: wrap; align-items: center;
   border-bottom: 1px solid var(--figma-color-border);
 }
 .toolbar-row:last-child { border-bottom: none; }
@@ -151,7 +154,7 @@ body {
 /* ─── List header ─── */
 .list-header {
   display: none;
-  grid-template-columns: 22px 1fr 96px 140px;
+  grid-template-columns: 22px 1fr 96px 150px;
   align-items: center; gap: 6px; padding: 4px 12px;
   background: var(--figma-color-bg-secondary);
   border-bottom: 1px solid var(--figma-color-border);
@@ -175,9 +178,9 @@ body {
 /* ─── Layer row ─── */
 .layer-row {
   display: grid;
-  grid-template-columns: 22px auto 14px 1fr 96px 140px;
-  align-items: center; gap: 6px; padding: 3px 12px;
-  min-height: 28px; transition: background 80ms;
+  grid-template-columns: 22px auto 14px 14px 1fr 96px 150px;
+  align-items: center; gap: 6px; padding: 0 12px;
+  height: 28px; overflow: hidden; transition: background 80ms;
 }
 .layer-row:hover { background: var(--figma-color-bg-secondary); }
 .layer-row.checked { background: var(--plugin-accent-subtle); }
@@ -203,7 +206,7 @@ body {
   font-size: 9px; color: var(--plugin-accent);
   background: var(--plugin-accent-subtle);
   padding: 2px 5px; border-radius: 3px;
-  width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   direction: ltr; text-align: left;
 }
 
@@ -344,3 +347,53 @@ body {
 .dlg-link-row:hover { border-color: var(--plugin-accent); background: var(--plugin-accent-subtle); color: var(--plugin-accent); }
 .dlg-link-icon { flex-shrink: 0; color: var(--figma-color-text-secondary); width: 16px; display: flex; align-items: center; justify-content: center; }
 .dlg-link-row:hover .dlg-link-icon { color: var(--plugin-accent); }
+
+/* ─── Search ─── */
+.search-row { padding: 6px 12px; border-bottom: 1px solid var(--figma-color-border); flex-shrink: 0; }
+.search-row input {
+  width: 100%; height: 24px; padding: 0 8px;
+  border: 1px solid var(--figma-color-border); border-radius: 5px;
+  background: var(--figma-color-bg); color: var(--figma-color-text); font: inherit; font-size: 11px;
+}
+.search-row input:focus { border-color: var(--plugin-accent); }
+
+/* ─── Virtual list ─── */
+.layer-list { position: relative; }
+#listSpacer { position: relative; }
+#listWindow { position: absolute; top: 0; left: 0; right: 0; }
+#emptyState { height: 100%; }
+#emptyState .empty-state { height: 100%; }
+
+.chevron {
+  width: 14px; height: 14px; padding: 0; border: none; border-radius: 3px;
+  background: transparent; color: var(--figma-color-text-secondary); cursor: pointer;
+  display: flex; align-items: center; justify-content: center; font-size: 9px;
+}
+.chevron:hover { background: var(--figma-color-bg-secondary); color: var(--figma-color-text); }
+.chevron[aria-expanded="true"] svg { transform: rotate(90deg); }
+.chevron svg { transition: transform 100ms; }
+.layer-name-cell { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.layer-name-cell .layer-name { min-width: 0; }
+.issue {
+  flex-shrink: 0; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--plugin-warning); color: #1a1a1a; font-size: 10px; font-weight: 700; line-height: 14px; text-align: center; cursor: help;
+}
+.count-warn { color: var(--plugin-warning-text); font-weight: 500; }
+
+/* ─── Rules and history dialogs ─── */
+.rule-form { display: flex; gap: 6px; align-items: center; }
+.rule-form input[type="text"] {
+  flex: 1; min-width: 0; height: 24px; padding: 0 8px;
+  border: 1px solid var(--figma-color-border); border-radius: 5px;
+  background: var(--figma-color-bg); color: var(--figma-color-text); font: inherit; font-size: 11px;
+}
+.rule-form input:focus { border-color: var(--plugin-accent); }
+.rule-list { list-style: none; display: flex; flex-direction: column; gap: 4px; max-height: 260px; overflow-y: auto; }
+.rule-list li {
+  display: flex; align-items: center; gap: 8px; padding: 6px 10px;
+  border: 1px solid var(--figma-color-border); border-radius: 6px; background: var(--figma-color-bg-secondary);
+  font-size: 11px;
+}
+.rule-list li .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rule-list code { font-family: 'SF Mono', 'Cascadia Code', monospace; color: var(--plugin-accent); }
+.rule-list .empty { color: var(--figma-color-text-secondary); justify-content: center; border-style: dashed; }

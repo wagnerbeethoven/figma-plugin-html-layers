@@ -29,7 +29,7 @@ esbuild.buildSync({
   outfile: path.join(outDir, "i18n.cjs")
 });
 
-const result = spawnSync(process.execPath, ["--test", outfile, path.join(root, "tests", "backend.test.cjs"), path.join(root, "tests", "ui.test.cjs")], {
+const result = spawnSync(process.execPath, ["--test", outfile, path.join(root, "tests", "backend.test.cjs"), path.join(root, "tests", "ui.test.cjs"), path.join(root, "tests", "ui-flow.test.cjs")], {
   cwd: root,
   stdio: "inherit"
 });

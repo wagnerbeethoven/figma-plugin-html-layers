@@ -28,3 +28,30 @@ export function showToast(message: string, level: ToastLevel = "success") {
 export function postToPlugin(message: import("../shared/protocol").UiMessage) {
   parent.postMessage({ pluginMessage: message }, "*");
 }
+
+const dialogs: HTMLElement[] = [];
+
+export function isDialogOpen(): boolean {
+  return dialogs.some((overlay) => overlay.classList.contains("open"));
+}
+
+/** Wires a modal: the open button, the close button, a click on the backdrop and Esc. Focus returns to the opener. */
+export function bindDialog(overlayId: string, openId: string, closeId: string, onOpen?: () => void) {
+  const overlay = byId(overlayId);
+  const opener = byId(openId);
+  dialogs.push(overlay);
+  const close = () => { overlay.classList.remove("open"); opener.focus(); };
+  opener.addEventListener("click", () => { onOpen?.(); overlay.classList.add("open"); byId(closeId).focus(); });
+  byId(closeId).addEventListener("click", close);
+  overlay.addEventListener("click", (event) => { if (event.target === overlay) close(); });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && overlay.classList.contains("open")) close();
+  });
+}
+
+export function makeOption(label: string, value: string): HTMLOptionElement {
+  const option = document.createElement("option");
+  option.textContent = label;
+  option.value = value;
+  return option;
+}

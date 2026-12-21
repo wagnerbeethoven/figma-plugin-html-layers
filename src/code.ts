@@ -1,14 +1,18 @@
 import { collectLayers } from "./backend/layers";
-import { ORIGINAL_NAME_KEY, WRITTEN_NAME_KEY, isRestorable, isSceneNode, ownName, pathSources, persistTag, toTree } from "./backend/nodes";
+import { ORIGINAL_NAME_KEY, WRITTEN_NAME_KEY, createResolution, isRestorable, isSceneNode, ownName, persistTag, toTree } from "./backend/nodes";
 import { isLocale } from "./shared/i18n";
-import { DEFAULT_OPTIONS, createPathBuilder, isValidOptions, type RenameOptions } from "./shared/path";
-import type { PluginMessage, Prefs, UiMessage } from "./shared/protocol";
+import { DEFAULT_OPTIONS, createPathBuilder, normalizeOptions, type RenameOptions } from "./shared/path";
+import { MAX_HISTORY, type HistoryEntry, type PluginMessage, type Prefs, type UiMessage } from "./shared/protocol";
+import { normalizeRules, type NameRule } from "./shared/suggest";
 
 figma.showUI(__html__, { width: 560, height: 620, title: "HTMLayers", themeColors: true });
 
 const PREFS_KEY = "ui-prefs";
 
 let opts: RenameOptions = { ...DEFAULT_OPTIONS };
+let rules: NameRule[] = [];
+/** Renames made since the plugin opened, newest first. */
+let history: HistoryEntry[] = [];
 const prefs: Prefs = {};
 let prefsLoaded: Promise<void> | undefined;
 
@@ -22,7 +26,9 @@ function loadPrefs(): Promise<void> {
       const stored = (await figma.clientStorage.getAsync(PREFS_KEY)) as Prefs | undefined;
       if (stored && typeof stored === "object") {
         if (isLocale(stored.locale)) prefs.locale = stored.locale;
-        if (isValidOptions(stored.opts)) { prefs.opts = stored.opts; opts = stored.opts; }
+        const storedOpts = normalizeOptions(stored.opts);
+        if (storedOpts) { prefs.opts = storedOpts; opts = storedOpts; }
+        if (stored.rules) { rules = normalizeRules(stored.rules); prefs.rules = rules; }
       }
     } catch {
       // Storage is best-effort; defaults apply.
@@ -36,7 +42,7 @@ async function savePrefs() {
 }
 
 function sendLayers() {
-  const { layers, truncated } = collectLayers(figma.currentPage.selection, opts);
+  const { layers, truncated } = collectLayers(figma.currentPage.selection, opts, rules);
   post({ type: "layers", layers, opts, truncated });
 }
 
@@ -67,14 +73,16 @@ async function setTags(tags: Array<{ id: string; tag: string }>) {
 async function renameLayers(ids: string[]) {
   const nodes = await resolveScene(ids);
   // Compute every name first: names of parents feed the paths of their children.
-  const pathOf = createPathBuilder(opts, pathSources);
+  const pathOf = createPathBuilder(opts, createResolution(rules).sources);
   const planned = nodes.map((node) => ({ node, name: pathOf(toTree(node)), original: ownName(node) }));
   for (const { node, name, original } of planned) {
     if (node.name === name) continue; // already named; keep any existing restore data
     node.setPluginData(ORIGINAL_NAME_KEY, original);
     node.setPluginData(WRITTEN_NAME_KEY, name);
     node.name = name;
+    history = [{ id: node.id, before: original, after: name }, ...history.filter((entry) => entry.id !== node.id)].slice(0, MAX_HISTORY);
   }
+  post({ type: "history", entries: history });
   post({ type: "renamed", count: planned.length });
 }
 
@@ -86,8 +94,10 @@ async function restoreLayers(ids: string[]) {
     node.name = node.getPluginData(ORIGINAL_NAME_KEY) || node.name;
     node.setPluginData(ORIGINAL_NAME_KEY, "");
     node.setPluginData(WRITTEN_NAME_KEY, "");
+    history = history.filter((entry) => entry.id !== node.id);
     count++;
   }
+  post({ type: "history", entries: history });
   post({ type: "restored", count });
 }
 
@@ -96,12 +106,23 @@ async function handle(msg: UiMessage) {
     case "init":
       await loadPrefs();
       post({ type: "prefs", prefs });
+      post({ type: "history", entries: history });
       sendLayers();
       return;
     case "set-options":
-      if (!isValidOptions(msg.opts)) return;
-      opts = msg.opts;
+      {
+        const next = normalizeOptions(msg.opts);
+        if (!next) return;
+        opts = next;
+      }
       prefs.opts = opts;
+      void savePrefs();
+      sendLayers();
+      return;
+    case "set-rules":
+      if (!Array.isArray(msg.rules)) return;
+      rules = normalizeRules(msg.rules);
+      prefs.rules = rules;
       void savePrefs();
       sendLayers();
       return;

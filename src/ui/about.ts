@@ -1,18 +1,17 @@
-import { MAX_LAYERS } from "../shared/protocol";
 import { t, type Locale, type MessageKey } from "../shared/i18n";
-import { byId } from "./dom";
+import { bindDialog, byId } from "./dom";
 
 declare const PLUGIN_VERSION: string;
 declare const PLUGIN_BUILD_DATE: string;
 
-const HOW_TO_USE = 5;
-const WHATS_NEW = 5;
+const HOW_TO_USE = 7;
+const WHATS_NEW = 4;
 
 function fillList(id: string, prefix: string, count: number, locale: Locale) {
   const list = byId(id);
   list.replaceChildren(...Array.from({ length: count }, (_, i) => {
     const item = document.createElement("li");
-    item.textContent = t(`${prefix}.${i + 1}` as MessageKey, locale, { max: MAX_LAYERS });
+    item.textContent = t(`${prefix}.${i + 1}` as MessageKey, locale);
     return item;
   }));
 }
@@ -27,13 +26,5 @@ export function renderAbout(locale: Locale) {
 }
 
 export function initAbout() {
-  const overlay = byId("aboutOverlay");
-  const open = byId("btnAbout");
-  const close = () => { overlay.classList.remove("open"); open.focus(); };
-  open.addEventListener("click", () => { overlay.classList.add("open"); byId("btnCloseAbout").focus(); });
-  byId("btnCloseAbout").addEventListener("click", close);
-  overlay.addEventListener("click", (event) => { if (event.target === overlay) close(); });
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && overlay.classList.contains("open")) close();
-  });
+  bindDialog("aboutOverlay", "btnAbout", "btnCloseAbout");
 }

@@ -1,12 +1,16 @@
-import { defaultTagFor, isKnownTag } from "../shared/tags";
 import type { PathSources, TreeNode } from "../shared/path";
+import { createTagResolver, type NameRule, type NodeFacts, type TagResolver } from "../shared/suggest";
+import { isKnownTag } from "../shared/tags";
 
-/** pluginData keys. Only non-default tags are written. */
+/** pluginData keys. A tag is only written when the user picks one. */
 export const TAG_KEY = "html_tag";
 /** The layer's own name before HTMLayers renamed it. */
 export const ORIGINAL_NAME_KEY = "html_name_original";
 /** The name HTMLayers wrote; if the layer still has it, ORIGINAL_NAME_KEY is trusted. */
 export const WRITTEN_NAME_KEY = "html_name_written";
+
+/** Value sent by the UI to drop the user's tag and go back to the automatic one. */
+export const AUTO_TAG = "auto";
 
 export function isSceneNode(node: BaseNode | null): node is SceneNode {
   return !!node && node.type !== "PAGE" && node.type !== "DOCUMENT";
@@ -24,10 +28,11 @@ export function storedTag(node: SceneNode): string | null {
   return node.getPluginData(TAG_KEY) || null;
 }
 
-/** Writes the tag only when it differs from the automatic one. */
+/** Stores the user's pick, or clears it for AUTO_TAG. Returns false for an unknown tag. */
 export function persistTag(node: SceneNode, tag: string): boolean {
+  if (tag === AUTO_TAG) { node.setPluginData(TAG_KEY, ""); return true; }
   if (!isKnownTag(tag)) return false;
-  node.setPluginData(TAG_KEY, tag === defaultTagFor(node.type) ? "" : tag);
+  node.setPluginData(TAG_KEY, tag);
   return true;
 }
 
@@ -43,7 +48,73 @@ export function isRestorable(node: SceneNode): boolean {
   return !!written && node.name === written;
 }
 
-export const pathSources: PathSources = {
-  tagOf: (node) => storedTag(scene(node)) || defaultTagFor(node.type),
-  originalNameOf: (node) => ownName(scene(node)),
-};
+const IMAGE_SHAPES = new Set(["RECTANGLE", "ELLIPSE", "POLYGON", "STAR"]);
+
+export function factsOf(tree: TreeNode): NodeFacts {
+  const node = scene(tree);
+  if (node.type === "TEXT") {
+    const size = node.fontSize;
+    return { fontSize: typeof size === "number" ? size : undefined, textLength: node.characters.length };
+  }
+  if (IMAGE_SHAPES.has(node.type) && "fills" in node && Array.isArray(node.fills)) {
+    return { imageFill: node.fills.some((paint) => paint.type === "IMAGE" && paint.visible !== false) };
+  }
+  return {};
+}
+
+const HREF_SEARCH_LIMIT = 40;
+
+/** Link target of the first text layer at or below `node`, if the text carries a hyperlink. */
+function hrefBelow(root: SceneNode): string | undefined {
+  const stack: SceneNode[] = [root];
+  let looked = 0;
+  while (stack.length && looked++ < HREF_SEARCH_LIMIT) {
+    const node = stack.shift()!;
+    if (node.type === "TEXT" && node.characters.length) {
+      try {
+        const link = node.getRangeHyperlink(0, node.characters.length);
+        if (link && typeof link === "object" && "value" in link) return String(link.value);
+      } catch { /* mixed or unavailable */ }
+    }
+    if ("children" in node) stack.push(...node.children);
+  }
+  return undefined;
+}
+
+const ATTRIBUTE_MAX = 40;
+const clip = (value: string) => (value.length > ATTRIBUTE_MAX ? value.slice(0, ATTRIBUTE_MAX - 1) + "…" : value);
+
+function attributesOf(tree: TreeNode, tag: string): string {
+  const node = scene(tree);
+  if (tag === "a") {
+    const href = hrefBelow(node);
+    return href ? `(href=${clip(href)})` : "";
+  }
+  if (tag === "img") {
+    const alt = ownName(node).trim();
+    return alt ? `(alt=${clip(alt)})` : "";
+  }
+  return "";
+}
+
+export interface Resolution {
+  tags: TagResolver;
+  sources: PathSources;
+}
+
+/** Tag lookups and naming sources for one pass over the tree. Build a new one after tags, rules or names change. */
+export function createResolution(rules: readonly NameRule[]): Resolution {
+  const tags = createTagResolver({
+    stored: (node) => storedTag(scene(node)),
+    facts: factsOf,
+    rules,
+  });
+  return {
+    tags,
+    sources: {
+      tagOf: tags.effective,
+      originalNameOf: (node) => ownName(scene(node)),
+      attributesOf,
+    },
+  };
+}
