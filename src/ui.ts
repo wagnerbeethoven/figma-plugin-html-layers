@@ -240,6 +240,11 @@ function dismissOnboarding() {
 byId("btnOnboardingDone").addEventListener("click", dismissOnboarding);
 byId("btnOnboardingMore").addEventListener("click", () => { dismissOnboarding(); byId("btnAbout").click(); });
 
+byId("btnShowWelcome").addEventListener("click", () => {
+  byId("aboutOverlay").classList.remove("open");
+  byId("onboarding").hidden = false;
+});
+
 // ── Rules and history dialogs ─────────────────────────────────────────────────
 initRulesDialog(() => state.rules, applyRules);
 initHistoryDialog();

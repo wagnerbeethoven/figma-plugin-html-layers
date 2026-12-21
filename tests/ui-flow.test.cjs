@@ -339,3 +339,13 @@ test('"More help" dismisses the strip and opens About', () => {
   assert.ok(ui.get('aboutOverlay').classList.contains('open'));
   assert.equal(ui.last('set-onboarded').type, 'set-onboarded');
 });
+
+test('About can bring the welcome strip back after it was dismissed', () => {
+  const ui = fixture();
+  ui.receive({ type: 'prefs', prefs: { onboarded: true } });
+  assert.equal(ui.get('onboarding').hidden, true);
+  ui.get('btnAbout').dispatchEvent(new ui.window.Event('click'));
+  ui.fire(ui.get('btnShowWelcome'), 'click');
+  assert.equal(ui.get('onboarding').hidden, false);
+  assert.ok(!ui.get('aboutOverlay').classList.contains('open'));
+});
