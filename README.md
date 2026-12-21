@@ -2,7 +2,7 @@
 
 > Figma plugin — rename layers using semantic HTML tags with full hierarchy path notation.
 
-![HTMLayers preview](assets/thumbnail.png)
+![HTMLayers preview](assets/img/thumbnail.png)
 
 🔗 [Figma Community](https://www.figma.com/community/plugin/1642298458655026735) · [linktr.ee/wagnerbeethoven](https://linktr.ee/wagnerbeethoven)
 
@@ -106,7 +106,7 @@ html-layers/
 ├── tests/               # core (naming, tags, i18n), backend (fake figma), ui (static checks)
 ├── scripts/test.js      # test runner
 ├── build.js             # esbuild bundle + UI inlining
-├── assets/              # icon and Community thumbnail
+├── assets/img/          # icons (16, 32, 128 px) and Community thumbnail
 ├── manifest.json        # Figma plugin manifest (id: 1642298458655026735)
 ├── CHANGELOG.md
 └── .github/             # issue, PR and release templates

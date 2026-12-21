@@ -37,6 +37,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The naming rules live in `src/shared/path.ts` with no Figma API, so they are unit tested.
 - `manifest.json` points to `dist/ui.html`, declares no permissions and no network access.
 - Styles live in `src/ui.css` and are inlined into `dist/ui.html` by the build; GitHub Actions runs `npm run check` and `npm run build` on every push and pull request.
+- Assets moved to `assets/img/` with icons at 16, 32 and 128 px, as in Selection to Variables.
 - `package-lock.json` is tracked; Community publication notes moved out of the repository.
 
 ---
