@@ -3,7 +3,15 @@
   "id": "1642298458655026735",
   "api": "1.0.0",
   "main": "dist/code.js",
-  "ui": "src/ui.html",
-  "editorType": ["figma"],
-  "documentAccess": "dynamic-page"
+  "ui": "dist/ui.html",
+  "editorType": [
+    "figma"
+  ],
+  "permissions": [],
+  "documentAccess": "dynamic-page",
+  "networkAccess": {
+    "allowedDomains": [
+      "none"
+    ]
+  }
 }

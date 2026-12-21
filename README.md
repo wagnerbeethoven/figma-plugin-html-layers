@@ -2,7 +2,7 @@
 
 > Figma plugin — rename layers using semantic HTML tags with full hierarchy path notation.
 
-![Banner](assets/thumbnail.svg)
+![HTMLayers preview](assets/thumbnail.png)
 
 🔗 [Figma Community](https://www.figma.com/community/plugin/1642298458655026735) · [linktr.ee/wagnerbeethoven](https://linktr.ee/wagnerbeethoven)
 
@@ -37,9 +37,10 @@ header > nav > ul > li · 1 > a [CTA Button]
 | **Custom separator** | Choose ` > `, ` / `, ` → `, ` . `, ` _ `, ` — ` |
 | **Smart auto-detection** | TEXT → `span`, shapes → `svg`, everything else → `div` |
 | **Persistent tags** | Assignments saved per layer via `pluginData` — survive file reopens |
+| **Restore names** | Brings back the names from before the rename (only if you did not rename the layer since) |
 | **Live preview** | See the final name before renaming |
-| **Dark / Light mode** | Adapts automatically to Figma's theme |
-| **PT-BR / EN** | Full i18n with language switcher in the header |
+| **Dark / Light mode** | Follows Figma's theme |
+| **EN / PT-BR / ES** | Language switcher in the header; language and options are remembered |
 
 ---
 
@@ -55,6 +56,7 @@ header > nav > ul > li · 1 > a [CTA Button]
    - **Number siblings** — adds `· 1`, `· 2` to repeated tags at the same level
 5. **Check rows** to scope the rename to selected layers only
 6. Click **Rename** — plugin stays open, shows a success toast
+7. Optional: **Restore names** brings the previous names back
 
 ### Batch assign
 
@@ -62,7 +64,7 @@ Check multiple rows → bulk bar appears → pick a tag → **Apply to all**.
 
 ### Undo
 
-Figma's native **Ctrl+Z / ⌘Z** undoes all renames in a single step.
+Figma's native **Ctrl+Z / ⌘Z** undoes all renames in a single step. Later, **Restore names** brings back the names from before the rename, for the checked rows or all rows. Layers you renamed by hand afterwards are left alone.
 
 ---
 
@@ -70,22 +72,23 @@ Figma's native **Ctrl+Z / ⌘Z** undoes all renames in a single step.
 
 ### Prerequisites
 
-- [Node.js](https://nodejs.org/) 18+
+- [Node.js](https://nodejs.org/) 20+
 - [Figma Desktop](https://www.figma.com/downloads/)
 
 ### Setup
 
 ```bash
-npm install     # install dependencies
-npm run build   # compile src/code.ts → dist/code.js
-npm run dev     # watch mode
+npm install       # install dependencies
+npm run build     # bundle src/ → dist/code.js and dist/ui.html
+npm run watch     # rebuild on change
+npm run check     # typecheck + lint + tests
 ```
 
 ### Load in Figma
 
 1. Open **Figma Desktop**
 2. **Plugins → Development → Import plugin from manifest**
-3. Select `manifest.json`
+3. Select `manifest.json` (it loads `dist/`, so run `npm run build` first)
 4. Plugin appears under **Plugins → Development → HTMLayers**
 
 ### Project structure
@@ -93,31 +96,33 @@ npm run dev     # watch mode
 ```
 html-layers/
 ├── src/
-│   ├── code.ts        # Plugin backend — Figma sandbox logic
-│   └── ui.html        # Plugin UI — vanilla HTML/CSS/JS (single file)
-├── dist/
-│   └── code.js        # Compiled output (gitignored)
-├── assets/
-│   └── banner.svg     # Figma Community cover (1920×960)
-├── manifest.json      # Figma plugin manifest (id: 1642298458655026735)
-├── community.json     # Publication metadata, name candidates, publish guide
-├── package.json
-└── tsconfig.json
+│   ├── code.ts          # Plugin backend entry (Figma sandbox)
+│   ├── ui.ts            # UI entry
+│   ├── ui.html          # UI template: styles + markup, script is inlined at build
+│   ├── backend/         # nodes.ts (pluginData, node helpers), layers.ts (selection → list)
+│   ├── shared/          # path.ts (naming rules), tags.ts, i18n.ts, protocol.ts
+│   └── ui/              # list.ts, about.ts, icons.ts, dom.ts
+├── tests/               # core (naming, tags, i18n), backend (fake figma), ui (static checks)
+├── scripts/test.js      # test runner
+├── build.js             # esbuild bundle + UI inlining
+├── assets/              # icon and Community thumbnail
+├── manifest.json        # Figma plugin manifest (id: 1642298458655026735)
+├── CHANGELOG.md
+└── .github/             # issue, PR and release templates
 ```
-
----
 
 ## Tech stack
 
 | | |
 |---|---|
 | **Language** | TypeScript |
-| **Build** | `tsc` — no bundler |
-| **UI** | Vanilla HTML/CSS/JS, single file, zero dependencies |
-| **Plugin API** | Figma Plugin API v1, `dynamic-page` document access |
-| **Theming** | `--figma-color-*` CSS variables + `prefers-color-scheme` fallbacks |
-| **i18n** | Inline translation map, `data-i18n` attributes, per-lang option cache |
-| **Persistence** | `node.setPluginData` — only non-default tags written |
+| **Build** | esbuild — one bundle for the plugin, one inlined into `dist/ui.html` |
+| **UI** | Vanilla DOM, no framework, no runtime dependencies |
+| **Plugin API** | Figma Plugin API v1, `dynamic-page` document access, no network access |
+| **Theming** | `themeColors` → `--figma-color-*` variables and the `figma-dark` class |
+| **i18n** | Typed message maps (EN, PT-BR, ES), `data-i18n` attributes, plural rules |
+| **Persistence** | `setPluginData` for tags (non-default only) and original names; `clientStorage` for language and options |
+| **Quality** | ESLint, `tsc --noEmit`, `node:test` |
 
 ---
 

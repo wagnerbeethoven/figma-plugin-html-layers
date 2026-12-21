@@ -1,6 +1,22 @@
-node_modules/
-dist/
-package-lock.json
-*.js.map
-.DS_Store
+# Dependencies and build output
+node_modules
+dist
+.tmp-tests
+
+# Everything that is not plugin code
+video/
+docs/
+.*/
+!.github/
+claude-conta2.cmd
+
+# Logs and OS files
+*.log
+*.tmp
 Thumbs.db
+.DS_Store
+
+# Media
+*.mp4
+*.mov
+*.webm

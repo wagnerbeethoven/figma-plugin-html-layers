@@ -1,14 +1,23 @@
 {
-  "name": "htmlayers",
-  "version": "1.0.0",
-  "description": "Rename Figma layers using semantic HTML tag names with full hierarchy path notation",
+  "name": "html-layers",
+  "version": "1.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Figma plugin that renames layers with semantic HTML tags and the full hierarchy path.",
   "scripts": {
-    "build": "tsc",
-    "watch": "tsc --watch",
-    "dev": "tsc --watch"
+    "build": "node build.js",
+    "watch": "node build.js --watch",
+    "test": "node scripts/test.js",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src",
+    "check": "npm run typecheck && npm run lint && npm test"
   },
   "devDependencies": {
-    "@figma/plugin-typings": "^1.90.0",
-    "typescript": "^5.0.0"
+    "@eslint/js": "^9.39.5",
+    "@figma/plugin-typings": "^1.117.0",
+    "esbuild": "^0.25.2",
+    "eslint": "^9.39.5",
+    "typescript": "^5.8.2",
+    "typescript-eslint": "^8.76.0"
   }
 }

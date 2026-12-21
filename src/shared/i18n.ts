@@ -1,0 +1,235 @@
+export type Locale = "en" | "pt-BR" | "es";
+
+export const SUPPORTED_LOCALES: Locale[] = ["en", "pt-BR", "es"];
+
+export const LOCALE_LABELS: Record<Locale, string> = {
+  "en": "English",
+  "pt-BR": "Português",
+  "es": "Español",
+};
+
+const en = {
+  "header.subtitle": "Rename layers with HTML tags + hierarchy",
+  "header.about": "About",
+  "toolbar.includeName": "Include original name",
+  "toolbar.numberSiblings": "Number siblings",
+  "toolbar.separator": "Separator",
+  "toolbar.pathMode": "Mode",
+  "toolbar.modeFull": "Full hierarchy",
+  "toolbar.modeLeaf": "Item only",
+  "bulk.apply": "Apply to all",
+  "bulk.clear": "Clear selection",
+  "bulk.placeholder": "— tag —",
+  "bulk.selected.one": "{n} selected",
+  "bulk.selected.other": "{n} selected",
+  "list.layer": "Layer",
+  "list.tag": "Tag",
+  "list.preview": "Preview",
+  "list.auto": "Auto",
+  "empty.message": "Select layers in Figma",
+  "footer.none": "No layers selected",
+  "footer.count.one": "{n} layer",
+  "footer.count.other": "{n} layers",
+  "footer.truncated": "Showing the first {n} layers",
+  "footer.cancel": "Close",
+  "footer.rename": "Rename all",
+  "footer.renameSelected": "Rename selected",
+  "footer.restore": "Restore names",
+  "toast.renamed.one": "✓ {n} layer renamed",
+  "toast.renamed.other": "✓ {n} layers renamed",
+  "toast.restored.one": "✓ {n} layer restored",
+  "toast.restored.other": "✓ {n} layers restored",
+  "toast.nothingToRestore": "No layer in the selection was renamed by HTMLayers",
+  "toast.failed": "Something went wrong. Try again.",
+  "aria.language": "Language",
+  "aria.selectAll": "Select all layers",
+  "aria.selectRow": "Select {name}",
+  "aria.tagFor": "HTML tag for {name}",
+  "about.title": "About this plugin",
+  "about.close": "Close",
+  "about.description": "Assign semantic HTML tags to Figma layers and automatically rename them with full hierarchical path notation.",
+  "about.createdBy": "Created by",
+  "about.version": "Version",
+  "about.lastUpdated": "Last updated",
+  "about.howToUse": "How to use",
+  "about.whatsNew": "What's new in v{version}",
+  "about.links": "Links",
+  "howToUse.1": "Select layers in Figma (any nesting depth)",
+  "howToUse.2": "Pick an HTML tag for each layer from the dropdown",
+  "howToUse.3": "Set the mode (full path or item only) and separator",
+  "howToUse.4": "Check rows to rename only selected layers",
+  "howToUse.5": "Click Rename. Ctrl+Z undoes everything, or use Restore names later",
+  "whatsNew.1": "Restore names: bring back the layer names from before the rename",
+  "whatsNew.2": "Original names are remembered, so renaming twice never nests names",
+  "whatsNew.3": "Settings and language are remembered between sessions",
+  "whatsNew.4": "Spanish interface, keyboard and screen reader labels",
+  "whatsNew.5": "Faster on large selections; the tree is capped at {max} layers",
+  "tags.structural": "Structural",
+  "tags.text": "Text",
+  "tags.list": "List",
+  "tags.interactive": "Interactive",
+  "tags.media": "Media",
+  "tags.table": "Table",
+  "tags.semantic": "Semantic",
+};
+
+export type MessageKey = keyof typeof en;
+
+const ptBR: Record<MessageKey, string> = {
+  "header.subtitle": "Renomeie layers com tags HTML + hierarquia",
+  "header.about": "Sobre",
+  "toolbar.includeName": "Incluir nome original",
+  "toolbar.numberSiblings": "Numerar irmãos",
+  "toolbar.separator": "Separador",
+  "toolbar.pathMode": "Modo",
+  "toolbar.modeFull": "Hierarquia completa",
+  "toolbar.modeLeaf": "Somente item",
+  "bulk.apply": "Aplicar a todas",
+  "bulk.clear": "Limpar seleção",
+  "bulk.placeholder": "— tag —",
+  "bulk.selected.one": "{n} selecionada",
+  "bulk.selected.other": "{n} selecionadas",
+  "list.layer": "Layer",
+  "list.tag": "Tag",
+  "list.preview": "Preview",
+  "list.auto": "Auto",
+  "empty.message": "Selecione layers no Figma",
+  "footer.none": "Nenhuma layer selecionada",
+  "footer.count.one": "{n} layer",
+  "footer.count.other": "{n} layers",
+  "footer.truncated": "Mostrando as primeiras {n} layers",
+  "footer.cancel": "Fechar",
+  "footer.rename": "Renomear tudo",
+  "footer.renameSelected": "Renomear selecionadas",
+  "footer.restore": "Restaurar nomes",
+  "toast.renamed.one": "✓ {n} layer renomeada",
+  "toast.renamed.other": "✓ {n} layers renomeadas",
+  "toast.restored.one": "✓ {n} layer restaurada",
+  "toast.restored.other": "✓ {n} layers restauradas",
+  "toast.nothingToRestore": "Nenhuma layer da seleção foi renomeada pelo HTMLayers",
+  "toast.failed": "Algo deu errado. Tente novamente.",
+  "aria.language": "Idioma",
+  "aria.selectAll": "Selecionar todas as layers",
+  "aria.selectRow": "Selecionar {name}",
+  "aria.tagFor": "Tag HTML de {name}",
+  "about.title": "Sobre este plugin",
+  "about.close": "Fechar",
+  "about.description": "Atribua tags HTML semânticas às layers do Figma e renomeie automaticamente com o caminho hierárquico completo.",
+  "about.createdBy": "Criado por",
+  "about.version": "Versão",
+  "about.lastUpdated": "Última atualização",
+  "about.howToUse": "Como usar",
+  "about.whatsNew": "O que há de novo na v{version}",
+  "about.links": "Links",
+  "howToUse.1": "Selecione layers no Figma (qualquer profundidade)",
+  "howToUse.2": "Escolha a tag HTML de cada layer no dropdown",
+  "howToUse.3": "Configure o modo (hierarquia completa ou somente item) e o separador",
+  "howToUse.4": "Use os checkboxes para renomear somente as layers marcadas",
+  "howToUse.5": "Clique em Renomear. Ctrl+Z desfaz tudo, ou use Restaurar nomes depois",
+  "whatsNew.1": "Restaurar nomes: volte aos nomes de antes da renomeação",
+  "whatsNew.2": "Os nomes originais são lembrados, então renomear duas vezes nunca aninha nomes",
+  "whatsNew.3": "Configurações e idioma são lembrados entre sessões",
+  "whatsNew.4": "Interface em espanhol, rótulos para teclado e leitor de tela",
+  "whatsNew.5": "Mais rápido em seleções grandes; a árvore é limitada a {max} layers",
+  "tags.structural": "Estrutural",
+  "tags.text": "Texto",
+  "tags.list": "Lista",
+  "tags.interactive": "Interativo",
+  "tags.media": "Mídia",
+  "tags.table": "Tabela",
+  "tags.semantic": "Semântico",
+};
+
+const es: Record<MessageKey, string> = {
+  "header.subtitle": "Renombra capas con etiquetas HTML + jerarquía",
+  "header.about": "Acerca de",
+  "toolbar.includeName": "Incluir nombre original",
+  "toolbar.numberSiblings": "Numerar hermanos",
+  "toolbar.separator": "Separador",
+  "toolbar.pathMode": "Modo",
+  "toolbar.modeFull": "Jerarquía completa",
+  "toolbar.modeLeaf": "Solo elemento",
+  "bulk.apply": "Aplicar a todas",
+  "bulk.clear": "Borrar selección",
+  "bulk.placeholder": "— etiqueta —",
+  "bulk.selected.one": "{n} seleccionada",
+  "bulk.selected.other": "{n} seleccionadas",
+  "list.layer": "Capa",
+  "list.tag": "Etiqueta",
+  "list.preview": "Vista previa",
+  "list.auto": "Auto",
+  "empty.message": "Selecciona capas en Figma",
+  "footer.none": "Ninguna capa seleccionada",
+  "footer.count.one": "{n} capa",
+  "footer.count.other": "{n} capas",
+  "footer.truncated": "Mostrando las primeras {n} capas",
+  "footer.cancel": "Cerrar",
+  "footer.rename": "Renombrar todo",
+  "footer.renameSelected": "Renombrar seleccionadas",
+  "footer.restore": "Restaurar nombres",
+  "toast.renamed.one": "✓ {n} capa renombrada",
+  "toast.renamed.other": "✓ {n} capas renombradas",
+  "toast.restored.one": "✓ {n} capa restaurada",
+  "toast.restored.other": "✓ {n} capas restauradas",
+  "toast.nothingToRestore": "Ninguna capa de la selección fue renombrada por HTMLayers",
+  "toast.failed": "Algo salió mal. Inténtalo de nuevo.",
+  "aria.language": "Idioma",
+  "aria.selectAll": "Seleccionar todas las capas",
+  "aria.selectRow": "Seleccionar {name}",
+  "aria.tagFor": "Etiqueta HTML de {name}",
+  "about.title": "Acerca de este plugin",
+  "about.close": "Cerrar",
+  "about.description": "Asigna etiquetas HTML semánticas a las capas de Figma y renómbralas automáticamente con la ruta jerárquica completa.",
+  "about.createdBy": "Creado por",
+  "about.version": "Versión",
+  "about.lastUpdated": "Última actualización",
+  "about.howToUse": "Cómo usar",
+  "about.whatsNew": "Novedades de la v{version}",
+  "about.links": "Enlaces",
+  "howToUse.1": "Selecciona capas en Figma (cualquier profundidad)",
+  "howToUse.2": "Elige la etiqueta HTML de cada capa en el menú",
+  "howToUse.3": "Configura el modo (jerarquía completa o solo elemento) y el separador",
+  "howToUse.4": "Marca filas para renombrar solo las capas marcadas",
+  "howToUse.5": "Pulsa Renombrar. Ctrl+Z lo deshace todo, o usa Restaurar nombres después",
+  "whatsNew.1": "Restaurar nombres: vuelve a los nombres previos al cambio",
+  "whatsNew.2": "Se recuerdan los nombres originales, así renombrar dos veces nunca anida nombres",
+  "whatsNew.3": "La configuración y el idioma se recuerdan entre sesiones",
+  "whatsNew.4": "Interfaz en español, etiquetas para teclado y lector de pantalla",
+  "whatsNew.5": "Más rápido con selecciones grandes; el árbol se limita a {max} capas",
+  "tags.structural": "Estructural",
+  "tags.text": "Texto",
+  "tags.list": "Lista",
+  "tags.interactive": "Interactivo",
+  "tags.media": "Medios",
+  "tags.table": "Tabla",
+  "tags.semantic": "Semántico",
+};
+
+export const MESSAGES: Record<Locale, Record<MessageKey, string>> = { en, "pt-BR": ptBR, es };
+
+export function isLocale(value: unknown): value is Locale {
+  return typeof value === "string" && (SUPPORTED_LOCALES as string[]).includes(value);
+}
+
+export function detectLocale(language: string): Locale {
+  const lang = language.toLowerCase();
+  if (lang.startsWith("pt")) return "pt-BR";
+  if (lang.startsWith("es")) return "es";
+  return "en";
+}
+
+type Vars = Record<string, string | number>;
+
+function fill(template: string, vars: Vars): string {
+  return template.replace(/\{(\w+)\}/g, (_, name: string) => (vars[name] === undefined ? "" : String(vars[name])));
+}
+
+export function t(key: MessageKey, locale: Locale, vars: Vars = {}): string {
+  return fill(MESSAGES[locale][key] ?? en[key] ?? key, vars);
+}
+
+/** Picks `<base>.one` or `<base>.other` by the locale's plural rule; `{n}` is filled in. */
+export function tn(base: string, n: number, locale: Locale, vars: Vars = {}): string {
+  const form = new Intl.PluralRules(locale).select(n) === "one" ? "one" : "other";
+  return t(`${base}.${form}` as MessageKey, locale, { n, ...vars });
+}

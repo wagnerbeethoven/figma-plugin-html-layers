@@ -1,210 +1,140 @@
-figma.showUI(__html__, { width: 560, height: 620, title: 'HTMLayers' });
+import { collectLayers } from "./backend/layers";
+import { ORIGINAL_NAME_KEY, WRITTEN_NAME_KEY, isRestorable, isSceneNode, ownName, pathSources, persistTag, toTree } from "./backend/nodes";
+import { isLocale } from "./shared/i18n";
+import { DEFAULT_OPTIONS, createPathBuilder, isValidOptions, type RenameOptions } from "./shared/path";
+import type { PluginMessage, Prefs, UiMessage } from "./shared/protocol";
 
-const TAG_KEY = 'html_tag';
+figma.showUI(__html__, { width: 560, height: 620, title: "HTMLayers", themeColors: true });
 
-interface RenameOptions {
-  includeOriginalName: boolean;
-  numberSiblings: boolean;
-  separator: string;
-  pathMode: 'full' | 'leaf';
+const PREFS_KEY = "ui-prefs";
+
+let opts: RenameOptions = { ...DEFAULT_OPTIONS };
+const prefs: Prefs = {};
+let prefsLoaded: Promise<void> | undefined;
+
+function post(message: PluginMessage) {
+  figma.ui.postMessage(message);
 }
 
-let opts: RenameOptions = {
-  includeOriginalName: false,
-  numberSiblings: false,
-  separator: ' > ',
-  pathMode: 'full',
-};
-
-function getDefaultTag(node: SceneNode): string {
-  switch (node.type) {
-    case 'TEXT': return 'span';
-    case 'VECTOR': case 'BOOLEAN_OPERATION': case 'STAR':
-    case 'LINE': case 'ELLIPSE': case 'POLYGON': return 'svg';
-    case 'RECTANGLE': return 'div';
-    case 'INSTANCE': return 'div';
-    case 'COMPONENT': case 'COMPONENT_SET': return 'section';
-    default: return 'div';
-  }
-}
-
-function storedTag(node: SceneNode): string | null {
-  return node.getPluginData(TAG_KEY) || null;
-}
-
-function effectiveTag(node: SceneNode): string {
-  return storedTag(node) || getDefaultTag(node);
-}
-
-// [P5] opts as explicit param — no hidden global dependency
-function buildSegment(n: SceneNode, o: RenameOptions): string {
-  const tag = effectiveTag(n);
-  let part = tag;
-
-  if (o.numberSiblings && n.parent && 'children' in n.parent) {
-    const par = n.parent as BaseNode & { children: readonly SceneNode[] };
-    if (par.type !== 'PAGE' && par.type !== 'DOCUMENT') {
-      const same = par.children.filter(s => effectiveTag(s as SceneNode) === tag);
-      if (same.length > 1) {
-        part += ` · ${same.findIndex(s => s.id === n.id) + 1}`;
+function loadPrefs(): Promise<void> {
+  prefsLoaded ??= (async () => {
+    try {
+      const stored = (await figma.clientStorage.getAsync(PREFS_KEY)) as Prefs | undefined;
+      if (stored && typeof stored === "object") {
+        if (isLocale(stored.locale)) prefs.locale = stored.locale;
+        if (isValidOptions(stored.opts)) { prefs.opts = stored.opts; opts = stored.opts; }
       }
+    } catch {
+      // Storage is best-effort; defaults apply.
     }
-  }
-
-  if (o.includeOriginalName) {
-    const orig = n.name.trim();
-    if (orig && orig !== tag) part += ` [${orig}]`;
-  }
-
-  return part;
+  })();
+  return prefsLoaded;
 }
 
-function buildPath(node: SceneNode, o: RenameOptions): string {
-  if (o.pathMode === 'leaf') {
-    return buildSegment(node, o);
-  }
-
-  const parts: string[] = [];
-  let cur: BaseNode = node;
-
-  while (cur.type !== 'PAGE' && cur.type !== 'DOCUMENT') {
-    // [B4] guard: only call buildSegment on real SceneNodes (have getPluginData)
-    if ('getPluginData' in cur) {
-      parts.unshift(buildSegment(cur as SceneNode, o));
-    }
-    if (!cur.parent) break;
-    cur = cur.parent;
-  }
-
-  return parts.join(o.separator);
-}
-
-interface LayerInfo {
-  id: string;
-  name: string;
-  type: string;
-  depth: number;
-  storedTag: string | null;
-  defaultTag: string;
-  preview: string;
-}
-
-function layerInfo(node: SceneNode, depth: number): LayerInfo {
-  return {
-    id: node.id,
-    name: node.name,
-    type: node.type,
-    depth,
-    storedTag: storedTag(node),
-    defaultTag: getDefaultTag(node),
-    preview: buildPath(node, opts),
-  };
-}
-
-function collectLayers(): LayerInfo[] {
-  const result: LayerInfo[] = [];
-  function traverse(node: SceneNode, depth: number) {
-    result.push(layerInfo(node, depth));
-    if ('children' in node) {
-      for (const c of node.children) traverse(c as SceneNode, depth + 1);
-    }
-  }
-  for (const n of figma.currentPage.selection) traverse(n, 0);
-  return result;
+async function savePrefs() {
+  try { await figma.clientStorage.setAsync(PREFS_KEY, prefs); } catch { /* best-effort */ }
 }
 
 function sendLayers() {
-  figma.ui.postMessage({ type: 'layers', layers: collectLayers(), opts });
+  const { layers, truncated } = collectLayers(figma.currentPage.selection, opts);
+  post({ type: "layers", layers, opts, truncated });
 }
 
-// [P2] debounce selectionchange — avoids spam on rubber-band select
-let _selTimer: ReturnType<typeof setTimeout> | null = null;
-figma.on('selectionchange', () => {
-  if (_selTimer) clearTimeout(_selTimer);
-  _selTimer = setTimeout(sendLayers, 80);
-});
+// Coalesce bursts (rubber-band selection, several edits in a row) into one refresh.
+let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+function scheduleRefresh() {
+  if (refreshTimer) clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(() => { refreshTimer = undefined; sendLayers(); }, 80);
+}
+figma.on("selectionchange", scheduleRefresh);
+figma.on("currentpagechange", scheduleRefresh);
 
-// [B3] validate opts shape received from UI
-function isValidOpts(o: unknown): o is RenameOptions {
-  if (!o || typeof o !== 'object') return false;
-  const c = o as Record<string, unknown>;
-  return (
-    typeof c.includeOriginalName === 'boolean' &&
-    typeof c.numberSiblings === 'boolean' &&
-    typeof c.separator === 'string' && c.separator.length <= 10 &&
-    (c.pathMode === 'full' || c.pathMode === 'leaf')
-  );
+async function resolveScene(ids: readonly string[]): Promise<SceneNode[]> {
+  const nodes = await Promise.all(ids.map((id) => figma.getNodeByIdAsync(id)));
+  return nodes.filter(isSceneNode).filter((node) => !node.removed);
 }
 
-// [U8] only write pluginData when tag differs from auto-default
-// prevents polluting data and confusing storedTag vs defaultTag on reopen
-function persistTag(node: SceneNode, tag: string): void {
-  if (tag !== getDefaultTag(node)) {
-    node.setPluginData(TAG_KEY, tag);
-  } else {
-    node.setPluginData(TAG_KEY, ''); // clear — back to default
-  }
+function isIdList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((id) => typeof id === "string");
 }
 
-figma.ui.onmessage = async (msg: {
-  type: string;
-  id?: string;
-  tag?: string;
-  tags?: Array<{ id: string; tag: string }>;
-  assignments?: Array<{ id: string; tag: string }>;
-  opts?: unknown;
-}) => {
-  if (msg.type === 'init') {
-    sendLayers();
-    return;
-  }
+async function setTags(tags: Array<{ id: string; tag: string }>) {
+  const nodes = await resolveScene(tags.map((entry) => entry.id));
+  const tagById = new Map(tags.map((entry) => [entry.id, entry.tag]));
+  for (const node of nodes) persistTag(node, tagById.get(node.id)!);
+}
 
-  if (msg.type === 'set-options') {
-    if (!isValidOpts(msg.opts)) return; // [B3] reject malformed opts
-    opts = msg.opts;
-    sendLayers();
-    return;
+async function renameLayers(ids: string[]) {
+  const nodes = await resolveScene(ids);
+  // Compute every name first: names of parents feed the paths of their children.
+  const pathOf = createPathBuilder(opts, pathSources);
+  const planned = nodes.map((node) => ({ node, name: pathOf(toTree(node)), original: ownName(node) }));
+  for (const { node, name, original } of planned) {
+    if (node.name === name) continue; // already named; keep any existing restore data
+    node.setPluginData(ORIGINAL_NAME_KEY, original);
+    node.setPluginData(WRITTEN_NAME_KEY, name);
+    node.name = name;
   }
+  post({ type: "renamed", count: planned.length });
+}
 
-  if (msg.type === 'set-tag' && msg.id && msg.tag) {
-    const node = await figma.getNodeByIdAsync(msg.id);
-    if (node && node.type !== 'PAGE' && node.type !== 'DOCUMENT') {
-      persistTag(node as SceneNode, msg.tag); // [U8]
+async function restoreLayers(ids: string[]) {
+  const nodes = await resolveScene(ids);
+  let count = 0;
+  for (const node of nodes) {
+    if (!isRestorable(node)) continue;
+    node.name = node.getPluginData(ORIGINAL_NAME_KEY) || node.name;
+    node.setPluginData(ORIGINAL_NAME_KEY, "");
+    node.setPluginData(WRITTEN_NAME_KEY, "");
+    count++;
+  }
+  post({ type: "restored", count });
+}
+
+async function handle(msg: UiMessage) {
+  switch (msg.type) {
+    case "init":
+      await loadPrefs();
+      post({ type: "prefs", prefs });
       sendLayers();
-    }
-    return;
+      return;
+    case "set-options":
+      if (!isValidOptions(msg.opts)) return;
+      opts = msg.opts;
+      prefs.opts = opts;
+      void savePrefs();
+      sendLayers();
+      return;
+    case "set-locale":
+      if (!isLocale(msg.locale)) return;
+      prefs.locale = msg.locale;
+      void savePrefs();
+      return;
+    case "set-tags":
+      if (!Array.isArray(msg.tags)) return;
+      await setTags(msg.tags.filter((entry) => entry && typeof entry.id === "string" && typeof entry.tag === "string"));
+      sendLayers();
+      return;
+    case "rename":
+      if (!isIdList(msg.ids)) return;
+      await renameLayers(msg.ids);
+      sendLayers();
+      return;
+    case "restore":
+      if (!isIdList(msg.ids)) return;
+      await restoreLayers(msg.ids);
+      sendLayers();
+      return;
+    case "close":
+      figma.closePlugin();
+      return;
   }
+}
 
-  if (msg.type === 'set-tags' && msg.tags) {
-    for (const t of msg.tags) {
-      const node = await figma.getNodeByIdAsync(t.id);
-      if (node && node.type !== 'PAGE' && node.type !== 'DOCUMENT') {
-        persistTag(node as SceneNode, t.tag); // [U8]
-      }
-    }
-    sendLayers();
-    return;
-  }
-
-  if (msg.type === 'rename-all' && msg.assignments) {
-    // [B1] single pass: set pluginData + rename in same loop (no double fetch)
-    let count = 0;
-    for (const a of msg.assignments) {
-      const node = await figma.getNodeByIdAsync(a.id);
-      if (node && node.type !== 'PAGE' && node.type !== 'DOCUMENT') {
-        const sn = node as SceneNode;
-        persistTag(sn, a.tag);          // [U8] only persist non-defaults
-        sn.name = buildPath(sn, opts);  // rename with current opts
-        count++;
-      }
-    }
-    // [U2] send result to UI so toast uses user's selected language
-    // [U1] don't close immediately — user can keep editing or close manually
-    figma.ui.postMessage({ type: 'renamed', count });
-    return;
-  }
-
-  if (msg.type === 'cancel' || msg.type === 'close') {
-    figma.closePlugin();
-  }
+figma.ui.onmessage = (msg: UiMessage) => {
+  if (!msg || typeof msg.type !== "string") return;
+  handle(msg).catch((error) => {
+    console.error("HTMLayers:", error);
+    post({ type: "failed", reason: error instanceof Error ? error.message : String(error) });
+  });
 };
