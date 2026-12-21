@@ -232,6 +232,14 @@ for (const control of [optSeparator, optPathMode, optMaxDepth, ...FLAG_CONTROLS.
 langSelect.replaceChildren(...SUPPORTED_LOCALES.map((locale) => makeOption(LOCALE_LABELS[locale], locale)));
 langSelect.addEventListener("change", () => { if (isLocale(langSelect.value)) setLocale(langSelect.value, true); });
 
+// ── Welcome strip ─────────────────────────────────────────────────────────────
+function dismissOnboarding() {
+  byId("onboarding").hidden = true;
+  postToPlugin({ type: "set-onboarded" });
+}
+byId("btnOnboardingDone").addEventListener("click", dismissOnboarding);
+byId("btnOnboardingMore").addEventListener("click", () => { dismissOnboarding(); byId("btnAbout").click(); });
+
 // ── Rules and history dialogs ─────────────────────────────────────────────────
 initRulesDialog(() => state.rules, applyRules);
 initHistoryDialog();
@@ -290,6 +298,7 @@ function isLayerList(value: unknown): value is LayerInfo[] {
 function handleMessage(msg: PluginMessage) {
   switch (msg.type) {
     case "prefs":
+      byId("onboarding").hidden = !!msg.prefs?.onboarded;
       if (msg.prefs?.rules) { state.rules = normalizeRules(msg.prefs.rules); renderRules(state.rules, state.locale); }
       if (msg.prefs && isLocale(msg.prefs.locale) && msg.prefs.locale !== state.locale) setLocale(msg.prefs.locale, false);
       return;

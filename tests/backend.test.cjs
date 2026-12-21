@@ -242,3 +242,15 @@ test('attributes: the plugin works out type and alt, and warns when an image has
   await b.send({ type: 'set-attrs', id: '4', attrs: { alt: 'Product photo' } });
   assert.deepEqual(JSON.parse(JSON.stringify(b.last('layers').layers[3].issues)), []);
 });
+
+test('the welcome strip is remembered: set-onboarded is saved and sent back with the prefs', async () => {
+  const b = backend();
+  await b.send({ type: 'init' });
+  assert.equal(b.last('prefs').prefs.onboarded, undefined);
+  await b.fire({ type: 'set-onboarded' });
+  assert.equal(b.store['ui-prefs'].onboarded, true);
+  const next = backend();
+  next.store['ui-prefs'] = { onboarded: true };
+  await next.send({ type: 'init' });
+  assert.equal(next.last('prefs').prefs.onboarded, true);
+});

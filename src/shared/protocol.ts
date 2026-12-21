@@ -46,6 +46,8 @@ export interface Prefs {
   locale?: Locale;
   opts?: RenameOptions;
   rules?: NameRule[];
+  /** True once the welcome strip was dismissed. */
+  onboarded?: boolean;
 }
 
 /** UI → plugin. */
@@ -54,6 +56,7 @@ export type UiMessage =
   | { type: "set-options"; opts: RenameOptions }
   | { type: "set-locale"; locale: Locale }
   | { type: "set-rules"; rules: NameRule[] }
+  | { type: "set-onboarded" }
   | { type: "set-attrs"; id: string; attrs: Attrs }
   | { type: "set-tags"; tags: Array<{ id: string; tag: string }> }
   | { type: "rename"; ids: string[] }

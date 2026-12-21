@@ -436,3 +436,14 @@ body {
 }
 .layer-row:hover .attr-btn, .attr-btn:focus-visible, .attr-btn.has { opacity: 1; }
 .attr-btn.has { color: var(--plugin-accent); border-color: var(--plugin-accent); }
+
+.onboarding {
+  display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; flex-shrink: 0;
+  background: var(--figma-color-bg-secondary); border-bottom: 1px solid var(--figma-color-border);
+  font-size: 11px; line-height: 1.5;
+}
+.onboarding[hidden] { display: none; }
+.onboarding-body { flex: 1; min-width: 0; }
+.onboarding-body strong { display: block; font-size: 12px; margin-bottom: 2px; }
+.onboarding-body ol { margin: 0; padding-left: 18px; color: var(--figma-color-text-secondary); }
+.onboarding-actions { display: flex; flex-direction: column; gap: 4px; flex: none; }

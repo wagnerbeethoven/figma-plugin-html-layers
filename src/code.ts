@@ -31,6 +31,7 @@ function loadPrefs(): Promise<void> {
         if (isLocale(stored.locale)) prefs.locale = stored.locale;
         const storedOpts = normalizeOptions(stored.opts);
         if (storedOpts) { prefs.opts = storedOpts; opts = storedOpts; }
+        if (stored.onboarded === true) prefs.onboarded = true;
         if (stored.rules) { rules = normalizeRules(stored.rules); prefs.rules = rules; }
       }
     } catch {
@@ -134,6 +135,10 @@ async function handle(msg: UiMessage) {
       prefs.rules = rules;
       void savePrefs();
       sendLayers();
+      return;
+    case "set-onboarded":
+      prefs.onboarded = true;
+      void savePrefs();
       return;
     case "set-locale":
       if (!isLocale(msg.locale)) return;

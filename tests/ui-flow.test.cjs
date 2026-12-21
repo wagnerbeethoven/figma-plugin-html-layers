@@ -316,3 +316,26 @@ test('HTML export carries the layer attributes', () => {
   ui.get('btnExport').dispatchEvent(new ui.window.Event('click'));
   assert.equal(ui.get('exportCode').value, '<a href="/home" role="button">Home</a>');
 });
+
+test('the welcome strip shows on a first run, is dismissed once and stays away', () => {
+  const ui = fixture();
+  assert.equal(ui.get('onboarding').hidden, true, 'hidden until the plugin says whether this is a first run');
+  ui.receive({ type: 'prefs', prefs: {} });
+  assert.equal(ui.get('onboarding').hidden, false);
+  assert.match(ui.get('onboarding').textContent, /Welcome to HTMLayers/);
+  ui.fire(ui.get('btnOnboardingDone'), 'click');
+  assert.equal(ui.get('onboarding').hidden, true);
+  assert.equal(ui.sent.filter(m => m.type === 'set-onboarded').length, 1);
+  const again = fixture();
+  again.receive({ type: 'prefs', prefs: { onboarded: true } });
+  assert.equal(again.get('onboarding').hidden, true);
+});
+
+test('"More help" dismisses the strip and opens About', () => {
+  const ui = fixture();
+  ui.receive({ type: 'prefs', prefs: {} });
+  ui.fire(ui.get('btnOnboardingMore'), 'click');
+  assert.equal(ui.get('onboarding').hidden, true);
+  assert.ok(ui.get('aboutOverlay').classList.contains('open'));
+  assert.equal(ui.last('set-onboarded').type, 'set-onboarded');
+});

@@ -25,11 +25,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Settings saved by 1.2 keep working: the old on/off switch means `href` and `alt`.
 - "Search input" now suggests `input`, not `form`.
 
+- **Welcome strip** on the first run: three steps (select, check the tags, rename) with "Got it" and "More help" (opens About). Dismissing it is remembered.
+
 ### Internal
 
 - `shared/attributes.ts` (catalog, parsing and merging of annotation lines, name formatting; pure and tested), `backend/attrs.ts` (reads and writes annotations), `backend/resolution.ts`.
 - `shared/learn.ts` (pure, tested); `reasonOf` in the tag resolver; `reason` on each listed layer.
-- `shared/export.ts` (pure, tested); UI flow tests for export, footer count and list scrolling (81 tests); the vocabulary test checks that every term is normalized and none points to two concepts.
+- `shared/export.ts` (pure, tested); UI flow tests for export, footer count and list scrolling (84 tests); the vocabulary test checks that every term is normalized and none points to two concepts.
 
 ---
 
