@@ -20,6 +20,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Keyboard**: `Enter` renames, `Ctrl/Cmd+A` selects the rows shown, `Esc` clears the selection or the search.
 - Tag dropdowns have an explicit "Auto · tag" entry that clears your pick.
 
+### Fixed
+
+- Automatic tag suggestions read the name a layer got from a previous rename (`main > header > img`), so renaming a second time could change tags (the logo became `header`). Suggestions now use the layer's own name, the one before HTMLayers renamed it.
+
 ### Changed
 
 - The list is windowed: only the rows near the viewport exist in the DOM, so 2000 layers scroll smoothly. Tag dropdowns are now complete on every row, which replaces the load-on-open workaround.
@@ -31,6 +35,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - New pure modules `shared/suggest.ts` (tag resolver, rules) and `shared/lint.ts` (semantic checks), with tests; `backend/nodes.ts` reads the Figma facts they need.
 - UI flow tests run the real UI bundle in happy-dom (14 tests); 49 tests in total.
+- `assets/img/demo.gif` in the README, generated from the real UI and backend running on a scripted fake document.
 - Dropdown options are built with `createElement` instead of `new Option`, so they work in any DOM.
 
 ---

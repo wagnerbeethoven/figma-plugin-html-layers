@@ -107,6 +107,8 @@ export function createResolution(rules: readonly NameRule[]): Resolution {
   const tags = createTagResolver({
     stored: (node) => storedTag(scene(node)),
     facts: factsOf,
+    nameOf: (node) => ownName(scene(node)),
+
     rules,
   });
   return {

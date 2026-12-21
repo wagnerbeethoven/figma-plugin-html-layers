@@ -181,3 +181,13 @@ test('options saved by version 1.1 load with defaults for the new settings', asy
   assert.equal(loaded.maxDepth, 0);
   assert.equal(loaded.skipHidden, false);
 });
+
+test('suggestions ignore names this plugin wrote, so renaming twice does not change the tags', async () => {
+  const b = backend();
+  await b.send({ type: 'set-tags', tags: [{ id: '1', tag: 'header' }] });
+  const before = JSON.parse(JSON.stringify(b.last('layers').layers.map(l => [l.id, l.defaultTag])));
+  await b.send({ type: 'rename', ids: ['1', '2', '3', '4'] });
+  assert.equal(b.nav.name, 'header > div');
+  const after = JSON.parse(JSON.stringify(b.last('layers').layers.map(l => [l.id, l.defaultTag])));
+  assert.deepEqual(after, before);
+});

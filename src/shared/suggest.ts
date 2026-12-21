@@ -85,6 +85,8 @@ export interface TagResolverInput {
   /** Tag the user picked for a layer, if any. */
   stored(node: TreeNode): string | null;
   facts(node: TreeNode): NodeFacts;
+  /** The layer's own name. A name this plugin wrote must not feed the next suggestion. Defaults to `node.name`. */
+  nameOf?(node: TreeNode): string;
   rules?: readonly NameRule[];
 }
 
@@ -95,10 +97,10 @@ export interface TagResolver {
   effective(node: TreeNode): string;
 }
 
-const stripNumber = (name: string) => words(name).replace(/\s*\d+$/, "");
-
 export function createTagResolver(input: TagResolverInput): TagResolver {
   const rules = input.rules ?? [];
+  const nameOf = input.nameOf ?? ((node: TreeNode) => node.name);
+  const stripNumber = (node: TreeNode) => words(nameOf(node)).replace(/\s*\d+$/, "");
   const suggestions = new Map<string, string>();
   const effectives = new Map<string, string>();
 
@@ -112,12 +114,12 @@ export function createTagResolver(input: TagResolverInput): TagResolver {
     const children = node.children ?? [];
     if (children.length < 3 || !CONTAINER_TYPES.has(node.type)) return false;
     if (!children.every((child) => CONTAINER_TYPES.has(child.type))) return false;
-    const first = stripNumber(children[0].name);
-    return first !== "" && children.every((child) => stripNumber(child.name) === first);
+    const first = stripNumber(children[0]);
+    return first !== "" && children.every((child) => stripNumber(child) === first);
   }
 
   function compute(node: TreeNode): string {
-    const name = words(node.name);
+    const name = words(nameOf(node));
     const isText = node.type === "TEXT";
 
     const rule = rules.find((r) => name.includes(r.pattern));

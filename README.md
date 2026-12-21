@@ -4,6 +4,8 @@
 
 ![HTMLayers preview](assets/img/thumbnail.png)
 
+![HTMLayers demo: suggested tags, warnings, rename, history and restore](assets/img/demo.gif)
+
 🔗 [Figma Community](https://www.figma.com/community/plugin/1642298458655026735) · [linktr.ee/wagnerbeethoven](https://linktr.ee/wagnerbeethoven)
 
 ---
